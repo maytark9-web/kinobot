@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/scrim"
+    android:clickable="true"
+    android:focusable="true"
+    android:padding="20dp">
+
+    <LinearLayout
+        android:id="@+id/gateCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_gate_card"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            style="@style/Text.Kino.Title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="محتاج إذنك"
+            android:textColor="@color/gate" />
+
+        <TextView
+            android:id="@+id/gateAction"
+            style="@style/Text.Kino.Section"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textColor="@color/text_secondary" />
+
+        <LinearLayout
+            android:id="@+id/gateArgs"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_block"
+            android:orientation="vertical"
+            android:padding="16dp" />
+
+        <TextView
+            style="@style/Text.Kino.Caption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="لو لغيت، كينو مش هيحاول تاني." />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnGateCancel"
+                style="@style/KinoButton.Secondary"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:text="إلغاء" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnGateAllow"
+                style="@style/KinoButton.Gate"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:text="موافق" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

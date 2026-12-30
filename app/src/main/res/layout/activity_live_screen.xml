@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/Text.Kino.Title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="لايف شاشتي" />
+
+        <TextView
+            android:id="@+id/liveIndicator"
+            style="@style/Text.Kino.Label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="مش شايف"
+            android:textColor="@color/text_secondary"
+            android:textFontWeight="600" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/liveCaption"
+        style="@style/Text.Kino.Caption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="مراقبة لقطات عند التغيير • اللقطات بتفضل على التليفون" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="16dp"
+        android:layout_weight="3"
+        android:background="@drawable/bg_card"
+        android:padding="8dp">
+
+        <ImageView
+            android:id="@+id/livePreview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="لقطة من الشاشة"
+            android:scaleType="fitCenter" />
+
+        <TextView
+            android:id="@+id/liveEmpty"
+            style="@style/Text.Kino.Body"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:padding="24dp"
+            android:text="مش قادر أشوف الشاشة دي"
+            android:textColor="@color/text_secondary" />
+    </FrameLayout>
+
+    <TextView
+        style="@style/Text.Kino.Section"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="اللي كينو شايفه" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="2"
+        android:background="@drawable/bg_block"
+        android:padding="14dp">
+
+        <TextView
+            android:id="@+id/liveOcr"
+            style="@style/Text.Kino.Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="لسه مقريتش حاجة."
+            android:textIsSelectable="true" />
+    </ScrollView>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnLiveConsent"
+        style="@style/KinoButton.Primary"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="16dp"
+        android:text="اسمح بتصوير الشاشة" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnLiveStop"
+        style="@style/KinoButton.Secondary"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="16dp"
+        android:text="وقف اللايف" />
+</LinearLayout>

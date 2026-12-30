@@ -1,0 +1,841 @@
+package ai.maytark.kinobot
+
+import android.Manifest
+import android.content.Intent
+import android.provider.Settings as AndroidSettings
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.provider.MediaStore
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.core.widget.TextViewCompat
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.materialswitch.MaterialSwitch
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+
+class MainActivity : AppCompatActivity(), ToolRunner.Host {
+
+    private lateinit var settings: Settings
+    private lateinit var speaker: Speaker
+    private lateinit var voice: VoiceInput
+    private lateinit var historyStore: HistoryStore
+    private lateinit var pendingStore: PendingStore
+    private lateinit var loop: AgentLoop
+    private lateinit var runner: ToolRunner
+
+    private lateinit var btnTalk: MicButton
+    private lateinit var btnSend: MaterialButton
+    private lateinit var btnPending: MaterialButton
+    private lateinit var btnSettings: MaterialButton
+    private lateinit var btnHistory: MaterialButton
+    private lateinit var input: EditText
+    private lateinit var log: TextView
+    private lateinit var status: TextView
+    private lateinit var badge: TextView
+    private lateinit var scroll: android.widget.ScrollView
+    private lateinit var btnWrong: MaterialButton
+    private lateinit var gateScrim: View
+    private lateinit var gateAction: TextView
+    private lateinit var gateArgs: android.widget.LinearLayout
+    private lateinit var btnGateAllow: MaterialButton
+    private lateinit var btnGateCancel: MaterialButton
+    private var pendingGate: CompletableDeferred<Boolean>? = null
+    private lateinit var translator: TranslationLayer
+    private var replyLang: String = "ar"
+    private var lastUtterance: String = ""
+    private var lastUnderstood: String = ""
+
+    private var pendingPermission: CompletableDeferred<Boolean>? = null
+    private var appChoice: CompletableDeferred<Int>? = null
+    private var liveScreenCont: CompletableDeferred<String>? = null
+    private var micBlockedUntil: Long = 0L
+    private lateinit var aliasStore: AliasRuleStore
+    private lateinit var stepPanel: LinearLayout
+    private lateinit var stepTitle: TextView
+    private var photoCont: CompletableDeferred<String>? = null
+    private var photoFile: File? = null
+    private var steps = ArrayList<String>()
+    private var onlineFallbackTried = false
+
+    private val screenConsentLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val cont = liveScreenCont
+            liveScreenCont = null
+            val data = result.data
+            if (result.resultCode == RESULT_OK && data != null &&
+                ScreenCaptureFlow.startWith(this, result.resultCode, data)
+            ) {
+                startActivity(LiveScreenActivity.intent(this))
+                append("النظام: لايف الشاشة فتح. اللقطات بتفضل على التليفون.")
+                cont?.complete("فتحت لايف شاشتك، وأنا شايف الشاشة دلوقتي.")
+            } else {
+                cont?.complete("موافقة تصوير الشاشة اتلغت، فمش هقدر أشوف الشاشة.")
+            }
+        }
+
+    private val photoLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val cont = photoCont
+        photoCont = null
+        val f = photoFile
+        val ok = result.resultCode == RESULT_OK && f != null && f.exists() && f.length() > 0
+        cont?.complete(if (ok) f!!.absolutePath else "")
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        settings = Settings.get(this)
+        speaker = Speaker(this)
+        speaker.configure(settings)
+        speaker.setLanguage(settings.speechLang)
+        speaker.onSpeaking = { speaking ->
+            if (speaking) setStatus("بتكلم…")
+            else if (!voice.isListening()) setStatus("جاهز")
+        }
+        translator = TranslationLayer(this)
+        historyStore = HistoryStore(this)
+        pendingStore = PendingStore(this)
+        runner = ToolRunner(this, this)
+        loop = AgentLoop(Brains.create(settings), runner)
+
+        btnTalk = findViewById(R.id.btnTalk)
+        btnSend = findViewById(R.id.btnSend)
+        btnPending = findViewById(R.id.btnPending)
+        btnSettings = findViewById(R.id.btnSettings)
+        btnHistory = findViewById(R.id.btnHistory)
+        input = findViewById(R.id.input)
+        log = findViewById(R.id.log)
+        status = findViewById(R.id.status)
+        badge = findViewById(R.id.badge)
+        scroll = findViewById(R.id.scroll)
+        btnWrong = findViewById(R.id.btnWrong)
+        stepPanel = findViewById(R.id.stepPanel)
+        stepTitle = findViewById(R.id.stepTitle)
+        aliasStore = AliasRuleStore(this)
+        StepBus.listen(stepListener)
+        renderSteps()
+
+        gateScrim = findViewById(R.id.gateScrim)
+        gateAction = findViewById(R.id.gateAction)
+        gateArgs = findViewById(R.id.gateArgs)
+        btnGateAllow = findViewById(R.id.btnGateAllow)
+        btnGateCancel = findViewById(R.id.btnGateCancel)
+        btnGateAllow.setOnClickListener { pendingGate?.complete(true) }
+        btnGateCancel.setOnClickListener { pendingGate?.complete(false) }
+
+        voice = VoiceInput(
+            this,
+            onReady = { setStatus("بتسمع…") },
+            onPartial = { setStatus("بتسمع: $it") },
+            onFinal = { text ->
+                setStatus("بفكر…")
+                StepBus.finish()
+                StepBus.add(StepBus.Kind.ANALYSING, "بيفهم الأمر")
+                handleUtterance(text)
+            },
+            onError = { code, message ->
+                setStatus("جاهز")
+                if (voice.usedOnDevice && code != 5) {
+                    if (Device.isOnline(this) && !onlineFallbackTried) {
+                        onlineFallbackTried = true
+                        append("النظام: التعرف من غير نت مش متاح على الجهاز، بجرب التعرف بالنت.")
+                        startListening(preferOnDevice = false)
+                        return@VoiceInput
+                    }
+                }
+                if (code != 5) {
+                    append("كينو: مش سامعك، قول تاني.")
+                    sayPhrase(Phrases.DIDNT_HEAR)
+                }
+            },
+            onEnd = {}
+        )
+
+        btnTalk.setOnClickListener { toggleListening() }
+        btnTalk.setOnLongClickListener {
+            stopListening()
+            true
+        }
+
+        btnSend.setOnClickListener { sendTyped() }
+        input.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEND || actionId == EditorInfo.IME_ACTION_DONE) {
+                sendTyped()
+                true
+            } else false
+        }
+
+        btnSettings.setOnClickListener { showSettingsSheet() }
+        btnHistory.setOnClickListener {
+            startActivity(Intent(this, HistoryActivity::class.java))
+        }
+
+        bindChips()
+        btnPending.setOnClickListener { retryPending() }
+        btnWrong.setOnClickListener { logMisfire() }
+
+        AlarmScheduler.createChannel(this)
+        refreshBadge()
+        refreshPending()
+        handleIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        val cmd = intent?.getStringExtra(EXTRA_COMMAND)?.trim().orEmpty()
+        if (cmd.isNotBlank()) {
+            intent?.removeExtra(EXTRA_COMMAND)
+            append("(من السماع في الخلفية) $cmd")
+            handleUtterance(cmd)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshBadge()
+        refreshPending()
+        speaker.configure(settings)
+        speaker.setLanguage(settings.speechLang)
+        if (settings.engine != loopEngineName) {
+            loop = AgentLoop(Brains.create(settings), runner)
+            loopEngineName = settings.engine
+        }
+    }
+
+    private var loopEngineName: String = ""
+
+    override fun onDestroy() {
+        StepBus.unlisten(stepListener)
+        voice.cancel()
+        translator.close()
+        speaker.shutdown()
+        super.onDestroy()
+    }
+
+    // ---------------------------------------------------------------- voice
+
+    private fun toggleListening() {
+        if (voice.isListening()) {
+            stopListening()
+            return
+        }
+        val wait = micBlockedUntil - System.currentTimeMillis()
+        if (wait > 0) {
+            append("النظام: استنى ${wait / 1000 + 1} ثانية عشان ما أسمعش صوتي.")
+            return
+        }
+        speaker.stop()
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            lifecycleScope.launch {
+                val granted = ensurePermission(Manifest.permission.RECORD_AUDIO)
+                if (granted) startListening(true)
+                else append("النظام: محتاج إذن المايك عشان تسمعني.")
+            }
+            return
+        }
+        onlineFallbackTried = false
+        startListening(true)
+    }
+
+    private fun startListening(preferOnDevice: Boolean) {
+        StepBus.beginRun()
+        StepBus.add(StepBus.Kind.LISTENING, "بيسمعك")
+        renderSteps()
+        voice.start(settings.speechLang, preferOnDevice)
+        setStatus(if (preferOnDevice) "بتسمع (على الجهاز)…" else "بتسمع (بالنت)…")
+    }
+
+    private fun stopListening() {
+        voice.stopListening()
+        setStatus("بفكر…")
+    }
+
+    private fun sendTyped() {
+        val text = input.text.toString().trim()
+        if (text.isBlank()) return
+        input.setText("")
+        speaker.stop()
+        handleUtterance(text)
+    }
+
+    // ---------------------------------------------------------------- routing
+
+    private fun handleUtterance(text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        append("أنت: $trimmed")
+        lastUtterance = trimmed
+        lastUnderstood = ""
+        btnWrong.visibility = View.VISIBLE
+        steps = ArrayList()
+        refreshBadge()
+
+        lifecycleScope.launch {
+            val online = Device.isOnline(this@MainActivity)
+            var working = trimmed
+            replyLang = "ar"
+            if (!online || settings.offlineMode == "local_only") {
+                val lang = translator.identify(trimmed)
+                if (!translator.isArabic(lang)) {
+                    val ar = translator.toArabic(trimmed, lang)
+                    if (ar == null) {
+                        val msg = "مش قادر أترجم الأمر ده من غير نت. ممكن تعيده تاني؟"
+                        append("كينو: $msg")
+                        say(msg)
+                        setStatus("جاهز")
+                        return@launch
+                    }
+                    working = ar
+                    replyLang = lang
+                    append("(اتترجم: $ar)")
+                }
+            }
+            val local = LocalIntents.parse(working, aliasStore.all())
+            when {
+                settings.offlineMode == "local_only" -> runLocal(local, working, online)
+                local !is LocalResult.Unknown -> runLocal(local, working, online)
+                online && settings.hasKey -> runCloud(working)
+                else -> runLocal(local, working, online)
+            }
+        }
+    }
+
+    private fun runLocal(result: LocalResult, raw: String, online: Boolean) {
+        when (result) {
+            is LocalResult.Say -> {
+                append("كينو: ${result.text}")
+                lastUnderstood = result.text
+                say(result.text)
+                historyStore.add(HistoryStore.Entry(System.currentTimeMillis(), raw, result.text, emptyList()))
+                setStatus("جاهز")
+            }
+            is LocalResult.Act -> {
+                setStatus("بنفذ…")
+                StepBus.add(StepBus.Kind.TOOL, ToolSpecs.byName(result.tool)?.arabic ?: result.tool)
+                lifecycleScope.launch {
+                    val res = runner.execute(result.tool, result.args)
+                    StepBus.add(
+                        if (res.ok) StepBus.Kind.RESULT else StepBus.Kind.ERROR,
+                        res.spoken.take(60)
+                    )
+                    StepBus.finish()
+                    steps.add("${result.tool} ${result.args}")
+                    append((if (res.ok) "✓ " else "✗ ") + res.text)
+                    say(res.spoken)
+                    historyStore.add(
+                    HistoryStore.Entry(
+                        System.currentTimeMillis(), raw, res.spoken, steps.toList(), res.outcome
+                    )
+                )
+                    setStatus("جاهز")
+                }
+            }
+            LocalResult.Unknown -> {
+                if (settings.offlineMode == "local_only") {
+                    needsInternet(raw, "الوضع محلي بس، والأمر ده مش من الأوامر المحلية.")
+                } else if (!settings.hasKey) {
+                    needsInternet(raw, "مفيش مفتاح موديل في الإعدادات، والأمر ده مش من الأوامر المحلية.")
+                } else if (online) {
+                    runCloud(raw)
+                } else {
+                    needsInternet(raw, "مفيش نت، والأمر ده مش من الأوامر المحلية.")
+                }
+            }
+        }
+    }
+
+    private fun needsInternet(raw: String, reason: String) {
+        pendingStore.add(raw)
+        val text = "$reason حفظته في الأوامر المعلقة، ولما النت يرجع اضغط على الزرار اللي فوق."
+        append("كينو: $text")
+        say(text)
+        setStatus("جاهز")
+        refreshPending()
+    }
+
+    private fun runCloud(text: String) {
+        setStatus("بفكر…")
+        lifecycleScope.launch {
+            try {
+                val reply = loop.run(text) { event ->
+                    when (event) {
+                        is AgentEvent.ToolStarted -> {
+                            val arabic = ToolSpecs.byName(event.name)?.arabic ?: event.name
+                            setStatus("بنفذ: $arabic")
+                            append("⚙ $arabic ${event.args}")
+                            steps.add("${event.name} ${event.args}")
+                            StepBus.add(StepBus.Kind.TOOL, arabic)
+                        }
+                        is AgentEvent.ToolFinished -> {
+                            append((if (event.result.ok) "✓ " else "✗ ") + event.result.text)
+                            StepBus.add(
+                                if (event.result.ok) StepBus.Kind.RESULT else StepBus.Kind.ERROR,
+                                event.result.spoken.take(60)
+                            )
+                        }
+                        is AgentEvent.AssistantSaid -> {
+                        }
+                        is AgentEvent.StepLimitReached -> {
+                            append("النظام: وقفت بعد ${event.steps} خطوات.")
+                        }
+                    }
+                }
+                var shown = reply
+                if (settings.alwaysArabic && replyLang.startsWith("ar")) {
+                    val lang = translator.identify(reply)
+                    if (!translator.isArabic(lang)) {
+                        val ar = translator.toArabic(reply, lang)
+                        if (ar != null) shown = ar
+                    }
+                }
+                append("كينو: $shown")
+                lastUnderstood = shown
+                say(shown)
+                val outcome = if (steps.any { it.startsWith("✗") || it.contains("failed") }) {
+                    HistoryStore.OUTCOME_FAILED
+                } else {
+                    HistoryStore.OUTCOME_OK
+                }
+                historyStore.add(
+                    HistoryStore.Entry(System.currentTimeMillis(), text, reply, steps.toList(), outcome)
+                )
+            } catch (e: BrainException) {
+                val msg = e.message ?: "الموديل مش متاح"
+                append("كينو: $msg")
+                say(msg)
+            } catch (e: Exception) {
+                val msg = "مش قادر أوصل للموديل: ${e.message}"
+                append("كينو: $msg")
+                say("مش قادر أوصل للموديل. بص على الإعدادات.")
+                pendingStore.add(text)
+                refreshPending()
+            } finally {
+                setStatus("جاهز")
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- chips + sheet
+
+    private fun bindChips() {
+        findViewById<MaterialButton>(R.id.chipCall).setOnClickListener {
+            askThen("اتصال بمين؟", "الاسم أو الرقم") { "اتصل بـ $it" }
+        }
+        findViewById<MaterialButton>(R.id.chipAlarm).setOnClickListener {
+            askThen("المنبه الساعة كام؟", "مثال: 7 الصبح أو 6:30") { "اعملي منبه الساعة $it" }
+        }
+        findViewById<MaterialButton>(R.id.chipApp).setOnClickListener {
+            askThen("تفتح أنهي تطبيق؟", "مثال: واتساب") { "افتح $it" }
+        }
+        findViewById<MaterialButton>(R.id.chipScreen).setOnClickListener {
+            handleUtterance("اقرا الشاشه")
+        }
+    }
+
+    /** A chip asks one short question, then runs the sentence through the same path as speech. */
+    private fun askThen(title: String, hint: String, build: (String) -> String) {
+        val field = EditText(this)
+        field.hint = hint
+        field.setTextColor(getColor(R.color.text_primary))
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setView(field)
+            .setPositiveButton("تمام") { _, _ ->
+                val answer = field.text.toString().trim()
+                if (answer.isNotBlank()) handleUtterance(build(answer))
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun showSettingsSheet() {
+        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val view = layoutInflater.inflate(R.layout.sheet_settings, null)
+        sheet.setContentView(view)
+
+        val swWake = view.findViewById<MaterialSwitch>(R.id.swWake)
+        swWake.isChecked = settings.wakeEnabled
+        bindWakeSwitch(swWake)
+
+        val swInCall = view.findViewById<MaterialSwitch>(R.id.swInCall)
+        swInCall.isChecked = settings.inCallHelper
+        view.findViewById<TextView>(R.id.tvInCallState).text = inCallStateLine()
+        swInCall.setOnCheckedChangeListener { _, checked ->
+            setInCallHelper(checked, swInCall, view.findViewById(R.id.tvInCallState))
+        }
+
+        view.findViewById<TextView>(R.id.tvToolCount).text =
+            "الأدوات: ${ToolRegistry.count()} • ${ToolRegistry.gated().size} منها بتسألك قبل ما تنفذ"
+
+        view.findViewById<MaterialButton>(R.id.btnVoice).setOnClickListener {
+            sheet.dismiss()
+            startActivity(Intent(this, VoiceActivity::class.java))
+        }
+        view.findViewById<MaterialButton>(R.id.btnWakeTest).setOnClickListener {
+            sheet.dismiss()
+            startActivity(Intent(this, WakeTestActivity::class.java))
+        }
+        view.findViewById<MaterialButton>(R.id.btnControl).setOnClickListener {
+            sheet.dismiss()
+            startActivity(Intent(this, ControlActivity::class.java))
+        }
+        view.findViewById<MaterialButton>(R.id.btnAllSettings).setOnClickListener {
+            sheet.dismiss()
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
+        sheet.show()
+    }
+
+    private fun bindWakeSwitch(sw: MaterialSwitch) {
+        sw.setOnCheckedChangeListener { _, checked ->
+            settings.wakeEnabled = checked
+            if (checked) {
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_PERM)
+                    return@setOnCheckedChangeListener
+                }
+                val ok = WakeService.start(this)
+                if (!ok) {
+                    append("النظام: مش قادر أشغل السماع في الخلفية على الجهاز ده.")
+                    sw.isChecked = false
+                    settings.wakeEnabled = false
+                } else {
+                    append("السماع شغال. قول «كينو» وهو هيرد.")
+                }
+            } else {
+                WakeService.stop(this)
+                append("السماع في الخلفية وقف.")
+            }
+        }
+    }
+
+    private fun inCallStateLine(): String = when {
+        !settings.inCallHelper -> "مقفول. شغله عشان يظهر زرار كينو وقت المكالمة."
+        !InCallHelperService.canDrawOverlay(this) -> "محتاج إذن «الرسم فوق التطبيقات» عشان الزرار يظهر."
+        else -> "شغال. الزرار العايم هيظهر أول ما تبدأ مكالمة."
+    }
+
+    private fun setInCallHelper(checked: Boolean, sw: MaterialSwitch, note: TextView) {
+        if (!checked) {
+            settings.inCallHelper = false
+            InCallHelperService.stop(this)
+            note.text = inCallStateLine()
+            return
+        }
+        lifecycleScope.launch {
+            if (!ensurePermission(Manifest.permission.READ_PHONE_STATE)) {
+                settings.inCallHelper = false
+                sw.isChecked = false
+                note.text = "من غير إذن حالة المكالمة مفيش زرار."
+                return@launch
+            }
+            if (!InCallHelperService.canDrawOverlay(this@MainActivity)) {
+                settings.inCallHelper = false
+                sw.isChecked = false
+                note.text = "اسمح بـ«الرسم فوق التطبيقات»، وبعدها شغل الزرار تاني."
+                try {
+                    startActivity(
+                        Intent(
+                            AndroidSettings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:$packageName")
+                        )
+                    )
+                } catch (_: Throwable) {
+                }
+                return@launch
+            }
+            settings.inCallHelper = true
+            val ok = InCallHelperService.start(this@MainActivity)
+            if (!ok) {
+                settings.inCallHelper = false
+                sw.isChecked = false
+                note.text = "مش قادر أشغل خدمة المكالمات على الجهاز ده."
+                return@launch
+            }
+            note.text = inCallStateLine()
+        }
+    }
+
+    private fun retryPending() {
+        val all = pendingStore.all()
+        if (all.isEmpty()) {
+            refreshPending()
+            return
+        }
+        if (!Device.isOnline(this)) {
+            append("النظام: لسه مفيش نت.")
+            return
+        }
+        val first = all.first()
+        pendingStore.clear()
+        for (t in all.drop(1)) pendingStore.add(t)
+        refreshPending()
+        append("بجرب الأمر المحفوظ: $first")
+        handleUtterance(first)
+    }
+
+    // ---------------------------------------------------------------- ui
+
+    private fun append(line: String) {
+        val current = log.text.toString()
+        val next = if (current.isBlank()) line else "$current\n$line"
+        log.text = next
+        scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+    }
+
+    private fun setStatus(text: String) {
+        status.text = text
+        val mic = when {
+            text.startsWith("بتسمع") -> MicButton.State.LISTENING
+            text.startsWith("بتكلم") -> MicButton.State.SPEAKING
+            text.startsWith("بفكر") || text.startsWith("بنفذ") ||
+                text.startsWith("مستني") || text.startsWith("بجرب") -> MicButton.State.THINKING
+            else -> MicButton.State.IDLE
+        }
+        if (this::btnTalk.isInitialized) btnTalk.state = mic
+        status.setTextColor(
+            ContextCompat.getColor(
+                this,
+                if (mic == MicButton.State.IDLE) R.color.text_secondary else R.color.accent
+            )
+        )
+    }
+
+    private fun refreshBadge() {
+        val mode = if (settings.offlineMode == "local_only") "محلي بس" else "محلي الأول"
+        val net = if (Device.isOnline(this)) "متصل" else "من غير نت"
+        val engine = when {
+            settings.engine == "on_device" -> "موديل الجهاز"
+            settings.hasKey -> "سحابة"
+            else -> "مفيش API key"
+        }
+        badge.text = "$mode • $net • $engine"
+    }
+
+    private fun refreshPending() {
+        val n = pendingStore.all().size
+        if (n == 0) {
+            btnPending.visibility = View.GONE
+        } else {
+            btnPending.visibility = View.VISIBLE
+            btnPending.text = "عندك $n أمر معلق — دوس تجربهم"
+        }
+    }
+
+    private fun logMisfire() {
+        val inputView = EditText(this)
+        inputView.hint = "كنت عايز أقول إيه؟"
+        inputView.setTextColor(getColor(R.color.text_primary))
+        MaterialAlertDialogBuilder(this)
+            .setTitle("ده مش اللي قصدته")
+            .setMessage(
+                "اللي سمعته: «$lastUtterance»\nاللي فهمته: «${lastUnderstood.ifBlank { "مفيش" }}»\n\n" +
+                    "اكتب اللي كنت عايزه، وهيتحول لقاعدة محلية تتنفذ بعد كده."
+            )
+            .setView(inputView)
+            .setPositiveButton("سجل") { _, _ ->
+                val want = inputView.text.toString().trim()
+                MisfireStore(this).add(lastUtterance, lastUnderstood, want)
+                val parsed = LocalIntents.parse(want)
+                if (parsed is LocalResult.Act) {
+                    aliasStore.add(lastUtterance, parsed.tool, parsed.args, want)
+                    append("النظام: سجلت قاعدة: لما أقول «$lastUtterance» أنفذ ${parsed.tool}. تقدر تحذفها من الإعدادات.")
+                    renderSteps()
+                } else {
+                    append("النظام: سجلت إن الأمر ده غلط. لما تكتب أمر محلي واضح هيتحول لقاعدة.")
+                }
+                btnWrong.visibility = View.GONE
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun renderSteps() {
+        if (!this::stepPanel.isInitialized) return
+        val snapshot = StepBus.snapshot()
+        val card = findViewById<android.view.View>(R.id.stepCard)
+        card?.visibility = if (snapshot.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+        StepPanel.bind(this, stepPanel, snapshot)
+        if (this::stepTitle.isInitialized) {
+            stepTitle.text = "شاشة كينو • " + StepBus.statusLine()
+        }
+    }
+
+    private val stepListener: () -> Unit = { runOnUiThread { renderSteps() } }
+
+    private fun sayPhrase(id: String) {
+        micBlockedUntil = System.currentTimeMillis() + settings.micCooldownMs
+        if (settings.replyMode == "text") return
+        speaker.say(id)
+    }
+
+    private fun say(text: String) {
+        micBlockedUntil = System.currentTimeMillis() + settings.micCooldownMs
+        if (settings.replyMode == "text") return
+        val lang = replyLang
+        if (translator.isArabic(lang)) {
+            speaker.setLanguage(settings.speechLang)
+            speaker.speak(text)
+            return
+        }
+        lifecycleScope.launch {
+            val translated = translator.fromArabic(text, lang)
+            speaker.setLanguage(lang)
+            speaker.speak(translated ?: text)
+            speaker.setLanguage(settings.speechLang)
+        }
+    }
+
+    // ---------------------------------------------------------------- host
+
+    override suspend fun askPermission(request: GateRequest): Boolean {
+        StepBus.add(StepBus.Kind.GATE, request.title)
+        say(request.speech)
+        val answer = CompletableDeferred<Boolean>()
+        withContext(Dispatchers.Main) {
+            pendingGate = answer
+            showGate(request)
+        }
+        val granted = answer.await()
+        withContext(Dispatchers.Main) {
+            hideGate()
+        }
+        StepBus.add(
+            if (granted) StepBus.Kind.RESULT else StepBus.Kind.NOTE,
+            if (granted) "وافقت على ${request.title}" else "لغيت ${request.title}"
+        )
+        pendingGate = null
+        return granted
+    }
+
+    /** The gate: the exact tool call, in a bordered block, with cancel kept visually secondary. */
+    private fun showGate(request: GateRequest) {
+        GateBinder.bind(this, gateAction, gateArgs, request)
+        gateScrim.visibility = View.VISIBLE
+        gateScrim.alpha = 0f
+        gateScrim.animate().alpha(1f).setDuration(150).start()
+    }
+
+    private fun hideGate() {
+        if (gateScrim.visibility != View.VISIBLE) return
+        gateScrim.animate().alpha(0f).setDuration(120).withEndAction {
+            gateScrim.visibility = View.GONE
+        }.start()
+    }
+
+    @Deprecated("The gate is the only thing back can dismiss here")
+    override fun onBackPressed() {
+        val waiting = pendingGate
+        if (waiting != null && !waiting.isCompleted) {
+            waiting.complete(false)
+            return
+        }
+        super.onBackPressed()
+    }
+
+    override suspend fun ensurePermission(permission: String): Boolean {
+        if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) return true
+        val answer = CompletableDeferred<Boolean>()
+        pendingPermission = answer
+        withContext(Dispatchers.Main) {
+            requestPermissions(arrayOf(permission), REQ_PERM)
+        }
+        return answer.await()
+    }
+
+    override suspend fun takePhoto(): String = withContext(Dispatchers.Main) {
+        val dir = File(getExternalFilesDir(null), "photos")
+        if (!dir.exists()) dir.mkdirs()
+        val file = File(dir, "kino_${System.currentTimeMillis()}.jpg")
+        photoFile = file
+        val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", file)
+        val i = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+            putExtra(MediaStore.EXTRA_OUTPUT, uri)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        if (i.resolveActivity(packageManager) == null) {
+            return@withContext ""
+        }
+        val answer = CompletableDeferred<String>()
+        photoCont = answer
+        photoLauncher.launch(i)
+        answer.await()
+    }
+
+    override fun progress(text: String) {
+        setStatus(text)
+    }
+
+    override suspend fun openLiveScreen(): String = withContext(Dispatchers.Main) {
+        if (ScreenCaptureService.running) {
+            startActivity(LiveScreenActivity.intent(this@MainActivity))
+            return@withContext "لايف الشاشة مفتوح بالفعل."
+        }
+        val intent = ScreenCaptureFlow.consentIntent(this@MainActivity)
+            ?: return@withContext "الجهاز ده مش بيدعم تصوير الشاشة."
+        val answer = CompletableDeferred<String>()
+        liveScreenCont = answer
+        screenConsentLauncher.launch(intent)
+        answer.await()
+    }
+
+    override fun openAgentScreen() {
+        startActivity(Intent(this, AgentScreenActivity::class.java))
+    }
+
+    override suspend fun chooseApp(candidates: List<String>): Int = withContext(Dispatchers.Main) {
+        if (candidates.isEmpty()) return@withContext -1
+        val answer = CompletableDeferred<Int>()
+        appChoice = answer
+        MaterialAlertDialogBuilder(this@MainActivity)
+            .setTitle("تقصدي أنهي واحد؟")
+            .setItems(candidates.toTypedArray()) { _, which ->
+                appChoice?.complete(which)
+            }
+            .setOnCancelListener { appChoice?.complete(-1) }
+            .show()
+        val picked = answer.await()
+        appChoice = null
+        picked
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_PERM) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            val cont = pendingPermission
+            pendingPermission = null
+            cont?.complete(granted)
+        }
+    }
+
+    companion object {
+        const val EXTRA_COMMAND = "command"
+        const val REQ_PERM = 1001
+    }
+}

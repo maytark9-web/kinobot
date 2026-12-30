@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What the «تحكم كامل» service is allowed to observe. It asks for the view tree of the
+  active window only; it does not listen for text changes and it does not record anything.
+  The exclusion list is enforced in Policy.kt, not here — Android only grants the capability.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/control_service_description"
+    android:notificationTimeout="100"
+    android:summary="@string/control_service_summary" />

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kino Bot</string>
+    <string name="settings_title">الإعدادات</string>
+    <string name="history_title">السجل</string>
+    <string name="voice_title">الصوت</string>
+    <string name="wake_test_title">اختبار في الزحمة</string>
+    <string name="wake_notification_title">كينو بيسمع</string>
+    <string name="wake_notification_text">دوس للقفل أو لفتح التطبيق</string>
+    <string name="wake_channel_name">السماع في الخلفية</string>
+    <string name="mic_description">دوس واتكلم</string>
+    <string name="history_empty">السجل فاضي. أول ما تكلم كينو، كل دور هيظهر هنا.</string>
+    <string name="history_count">آخر %1$d أمر — الدايرة على الشمال لونها بيقول النتيجة.</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">غامق</string>
+    <string name="gate_allow">موافق</string>
+    <string name="gate_cancel">إلغاء</string>
+    <string name="live_screen_title">لايف شاشتي</string>
+    <string name="agent_screen_title">شاشة كينو</string>
+    <string name="screen_notification_title">كينو بيشوف الشاشة</string>
+    <string name="screen_notification_text">اللقطات بتفضل على التليفون • دوس تقفل</string>
+    <string name="screen_channel_name">لايف الشاشة</string>
+    <string name="control_title">تحكم كامل</string>
+    <string name="control_service_description">بيدي كينو القدرة يقرا الشاشة ويدوس ويكتب في أي تطبيق، ما عدا الحاجات اللي قفلتها في «تحكم كامل».</string>
+    <string name="control_service_summary">تحكم كامل لكينو، بالاستثناءات اللي تختاريها</string>
+</resources>
