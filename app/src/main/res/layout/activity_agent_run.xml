@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical"
+    android:paddingStart="20dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="20dp"
+    android:paddingBottom="12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/Text.Kino.Title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="وكيل" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAgentClose"
+            style="@style/KinoButton.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:text="اقفل" />
+    </LinearLayout>
+
+    <TextView
+        style="@style/Text.Kino.Caption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="بيشوف الشاشة وينفذ الهدف خطوة خطوة. أي حاجة فيها دفع أو مسح أو إرسال بتسألك الأول، وتقدر توقفه في أي لحظة." />
+
+    <EditText
+        android:id="@+id/edAgentGoal"
+        style="@style/KinoField"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:hint="اكتب الهدف، مثال: افتح واتساب وابعت لأحمد إنى جاي"
+        android:importantForAutofill="no"
+        android:inputType="textMultiLine"
+        android:maxLines="3"
+        android:minHeight="52dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAgentStart"
+            style="@style/KinoButton.Primary"
+            android:layout_width="0dp"
+            android:layout_height="52dp"
+            android:layout_weight="1"
+            android:text="ابدأ" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAgentStop"
+            style="@style/KinoButton.Secondary"
+            android:layout_width="0dp"
+            android:layout_height="52dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:enabled="false"
+            android:text="وقّف" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tvAgentState"
+        style="@style/Text.Kino.Caption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="جاهز" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_card"
+        android:padding="14dp">
+
+        <TextView
+            android:id="@+id/tvAgentLog"
+            style="@style/Text.Kino.Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="لسه مفيش خطوات." />
+    </ScrollView>
+</LinearLayout>

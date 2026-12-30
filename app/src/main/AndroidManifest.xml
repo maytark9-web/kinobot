@@ -79,6 +79,21 @@
             android:label="@string/settings_title" />
 
         <activity
+            android:name=".AgentRunActivity"
+            android:exported="false"
+            android:label="وكيل" />
+
+        <activity
+            android:name=".ProfileActivity"
+            android:exported="false"
+            android:label="الملف" />
+
+        <activity
+            android:name=".PlansActivity"
+            android:exported="false"
+            android:label="الخطة" />
+
+        <activity
             android:name=".VoiceActivity"
             android:exported="false"
             android:label="@string/voice_title" />

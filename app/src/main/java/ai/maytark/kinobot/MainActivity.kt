@@ -502,6 +502,14 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             sheet.dismiss()
             startActivity(Intent(this, ControlActivity::class.java))
         }
+        view.findViewById<MaterialButton>(R.id.btnAgent).setOnClickListener {
+            sheet.dismiss()
+            startActivity(Intent(this, AgentRunActivity::class.java))
+        }
+        view.findViewById<MaterialButton>(R.id.btnProfile).setOnClickListener {
+            sheet.dismiss()
+            startActivity(Intent(this, ProfileActivity::class.java))
+        }
         view.findViewById<MaterialButton>(R.id.btnAllSettings).setOnClickListener {
             sheet.dismiss()
             startActivity(Intent(this, SettingsActivity::class.java))

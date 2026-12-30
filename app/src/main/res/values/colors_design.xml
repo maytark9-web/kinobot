@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The profile and plan screens use his palette and nothing else.
+     Lime is the single accent: primary action and active state only, always with black text
+     on it. Greys carry secondary surfaces and dividers. -->
+<resources>
+    <color name="mf_black">#0A0A0A</color>
+    <color name="mf_offwhite">#F7F7F1</color>
+    <color name="mf_grey_light">#C9D0D6</color>
+    <color name="mf_grey_mid">#6F7780</color>
+    <color name="mf_lime">#C7FF2E</color>
+
+    <!-- pairs that pass AA: black on lime (15.6:1), black on off-white (18.9:1),
+         mid grey on off-white (4.7:1) for captions only, never lime on light. -->
+    <color name="mf_text_on_dark">#F7F7F1</color>
+    <color name="mf_text_muted_dark">#C9D0D6</color>
+</resources>

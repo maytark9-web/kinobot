@@ -31,8 +31,8 @@ android {
         applicationId = "ai.maytark.kinobot"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
         resourceConfigurations += listOf("ar", "en")
         ndk {
             if (!universalAbi) abiFilters += listOf("arm64-v8a")

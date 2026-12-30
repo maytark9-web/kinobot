@@ -144,6 +144,27 @@ class KinoAccessibilityService : AccessibilityService(), ControlDriver {
         }
     }
 
+    /** A tap at absolute screen coordinates, for the agent loop. */
+    fun tapAt(x: Float, y: Float): Boolean {
+        val path = Path().apply { moveTo(x, y) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 60))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
+    /** A swipe between two absolute points, for the agent loop. */
+    fun swipeAt(x1: Float, y1: Float, x2: Float, y2: Float): Boolean {
+        val path = Path().apply {
+            moveTo(x1, y1)
+            lineTo(x2, y2)
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 260))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
     fun tapCenter(info: AccessibilityNodeInfo): Boolean {
         val bounds = Rect()
         info.getBoundsInScreen(bounds)
