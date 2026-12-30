@@ -247,8 +247,8 @@ class Settings private constructor(context: Context) {
         private const val K_CUSTOM_VOICE = "custom_voice_id"
         private const val K_INCALL = "incall_helper"
 
-        const val DEFAULT_BASE_URL = "https://api.openai.com/v1"
-        const val DEFAULT_MODEL = "gpt-4o-mini"
+        const val DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+        const val DEFAULT_MODEL = "gemini-helium"
 
         @Volatile
         private var instance: Settings? = null

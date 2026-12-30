@@ -47,7 +47,7 @@ class WakeService : Service() {
     private val screenReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF -> if (Settings.get(this@WakeService).pauseOnScreenOff) pause("الشاشة قفلت")
+                Intent.ACTION_SCREEN_OFF -> if (Settings.get(this@WakeService).pauseOnScreenOff) pause(getString(R.string.ws_screen_off))
                 Intent.ACTION_SCREEN_ON -> resumeIfAllowed()
             }
         }
@@ -90,7 +90,7 @@ class WakeService : Service() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            notifyProblem("كينو مش قادر يسمع: مفيش إذن المايك")
+            notifyProblem(getString(R.string.ws_no_mic))
             return
         }
         if (busy) return
@@ -122,7 +122,7 @@ class WakeService : Service() {
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setOngoing(true)
             .setContentIntent(open)
-            .addAction(0, "قفل السماع", stop)
+            .addAction(0, getString(R.string.ws_stop_action), stop)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -138,7 +138,7 @@ class WakeService : Service() {
             val ch = NotificationChannel(CHANNEL, getString(R.string.wake_channel_name), NotificationManager.IMPORTANCE_LOW)
             ch.setShowBadge(false)
             nm.createNotificationChannel(ch)
-            val gate = NotificationChannel(CHANNEL_GATE, "إذن مطلوب", NotificationManager.IMPORTANCE_HIGH)
+            val gate = NotificationChannel(CHANNEL_GATE, getString(R.string.ws_permission_channel), NotificationManager.IMPORTANCE_HIGH)
             nm.createNotificationChannel(gate)
         }
     }
@@ -148,7 +148,7 @@ class WakeService : Service() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            notifyProblem("كينو مش قادر يسمع: مفيش إذن المايك")
+            notifyProblem(getString(R.string.ws_no_mic))
             return
         }
         val s = Settings.get(this)
@@ -168,7 +168,7 @@ class WakeService : Service() {
             else -> null
         }
         if (chosen == null) {
-            notifyProblem("مفيش محرك اسم شغال على الجهاز ده، فكينو مش بيسمع.")
+            notifyProblem(getString(R.string.ws_no_engine))
             return
         }
         engine = chosen
@@ -277,7 +277,7 @@ class WakeService : Service() {
         if (parsed is LocalResult.Unknown) {
             PendingStore(this).add(cleaned)
             postOpenApp(cleaned)
-            speaker?.speak("الأمر ده محتاج نت. افتح كينو واكتبه.") { afterSpeech() }
+            speaker?.speak(getString(R.string.ws_need_net)) { afterSpeech() }
             return
         }
         val act = parsed as LocalResult.Act
@@ -285,7 +285,7 @@ class WakeService : Service() {
         if (spec != null && spec.sensitive) {
             // Only an activity can show the confirmation dialog.
             postGate(cleaned)
-            speaker?.speak("محتاج إذنك، افتح كينو") { afterSpeech() }
+            speaker?.speak(getString(R.string.ws_open_app_permission)) { afterSpeech() }
             return
         }
         val runner = ToolRunner(this, serviceHost)
@@ -317,7 +317,7 @@ class WakeService : Service() {
         override suspend fun takePhoto(): String = ""
         override fun progress(text: String) {}
         override suspend fun openLiveScreen(): String =
-            "اللايف محتاج موافقة على تصوير الشاشة، ودي بتظهر في التطبيق بس. افتح كينو."
+            getString(R.string.ws_live_needs_consent)
         override fun openAgentScreen() {}
         override suspend fun chooseApp(candidates: List<String>): Int = -1
     }
@@ -347,7 +347,7 @@ class WakeService : Service() {
         nm.notify(
             NOTIF_ID,
             NotificationCompat.Builder(this, CHANNEL)
-                .setContentTitle("كينو وقف السماع")
+                .setContentTitle(getString(R.string.ws_stopped))
                 .setContentText(reason)
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now)
                 .setOngoing(true)
@@ -360,7 +360,7 @@ class WakeService : Service() {
         val s = Settings.get(this)
         val batt = Device.batteryPercent(this)
         if (batt in 0..s.batteryFloor && !Device.isCharging(this)) {
-            pause("البطارية ${batt}%")
+            pause(getString(R.string.ws_battery, batt))
             return
         }
         paused = false
@@ -391,7 +391,7 @@ class WakeService : Service() {
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now)
                 .setOngoing(true)
                 .setContentIntent(open)
-                .addAction(0, "قفل السماع", stop)
+                .addAction(0, getString(R.string.ws_stop_action), stop)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .build()
         )
@@ -408,7 +408,7 @@ class WakeService : Service() {
         nm.notify(
             NOTIF_ID + 1,
             NotificationCompat.Builder(this, CHANNEL)
-                .setContentTitle("كينو محتاج ضبط")
+                .setContentTitle(getString(R.string.ws_needs_setup))
                 .setContentText(message)
                 .setSmallIcon(android.R.drawable.ic_dialog_alert)
                 .setContentIntent(open)
@@ -430,7 +430,7 @@ class WakeService : Service() {
         nm.notify(
             NOTIF_ID + 2,
             NotificationCompat.Builder(this, CHANNEL_GATE)
-                .setContentTitle("كينو محتاج إذنك")
+                .setContentTitle(getString(R.string.ws_needs_permission))
                 .setContentText(command)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentIntent(open)
@@ -453,7 +453,7 @@ class WakeService : Service() {
         nm.notify(
             NOTIF_ID + 3,
             NotificationCompat.Builder(this, CHANNEL_GATE)
-                .setContentTitle("كينو حفظ أمر محتاج نت")
+                .setContentTitle(getString(R.string.ws_saved_pending))
                 .setContentText(command)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentIntent(open)
@@ -543,8 +543,8 @@ class BootReceiver : android.content.BroadcastReceiver() {
             nm.notify(
                 WakeService.NOTIF_ID + 9,
                 NotificationCompat.Builder(context, WakeService.CHANNEL)
-                    .setContentTitle("كينو مش بيسمع")
-                    .setContentText("افتح التطبيق وشغل «اسمع اسم كينو» تاني بعد ما التليفون قام.")
+                    .setContentTitle(context.getString(R.string.ws_not_listening))
+                    .setContentText(context.getString(R.string.ws_boot_hint))
                     .setSmallIcon(android.R.drawable.ic_dialog_alert)
                     .build()
             )

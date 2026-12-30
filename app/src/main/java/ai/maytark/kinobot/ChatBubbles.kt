@@ -14,12 +14,22 @@ import androidx.core.content.res.ResourcesCompat
  */
 object ChatBubbles {
 
-    fun append(context: Context, chatList: LinearLayout, thinking: View?, line: String) {
+    fun append(
+        context: Context,
+        chatList: LinearLayout,
+        thinking: View?,
+        line: String,
+        onLongPress: ((View, String) -> Unit)? = null
+    ) {
         val trimmed = line.trim()
         if (trimmed.isEmpty()) return
+        val user = context.getString(R.string.ma_bubble_user_prefix)
+        val bot = context.getString(R.string.ma_bubble_bot_prefix)
         when {
-            trimmed.startsWith("أنت:") -> bubble(context, chatList, thinking, trimmed.removePrefix("أنت:").trim(), true)
-            trimmed.startsWith("كينو:") -> bubble(context, chatList, thinking, trimmed.removePrefix("كينو:").trim(), false)
+            trimmed.startsWith(user) ->
+                bubble(context, chatList, thinking, trimmed.removePrefix(user).trim(), true, onLongPress)
+            trimmed.startsWith(bot) ->
+                bubble(context, chatList, thinking, trimmed.removePrefix(bot).trim(), false, onLongPress)
             else -> note(context, chatList, thinking, trimmed)
         }
     }
@@ -31,7 +41,14 @@ object ChatBubbles {
         for (line in transcript.split("\n")) append(context, chatList, thinking, line)
     }
 
-    private fun bubble(context: Context, chatList: LinearLayout, thinking: View?, text: String, user: Boolean) {
+    private fun bubble(
+        context: Context,
+        chatList: LinearLayout,
+        thinking: View?,
+        text: String,
+        user: Boolean,
+        onLongPress: ((View, String) -> Unit)? = null
+    ) {
         if (text.isBlank()) return
         val tv = TextView(context)
         tv.text = text
@@ -51,6 +68,13 @@ object ChatBubbles {
         row.setPadding(0, dp(context, 3), 0, dp(context, 3))
         row.gravity = if (user) Gravity.END else Gravity.START
         row.addView(tv)
+        row.tag = text
+        if (onLongPress != null) {
+            tv.setOnLongClickListener { v ->
+                onLongPress(v, text)
+                true
+            }
+        }
         insert(chatList, thinking, row)
     }
 

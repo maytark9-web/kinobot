@@ -37,10 +37,10 @@ object ControlStatus {
     fun summary(context: Context): String {
         val store = ControlStore.get(context)
         return when {
-            !serviceEnabled(context) -> "خدمة التحكم مقفولة في إعدادات أندرويد"
-            store.killed -> "التحكم متوقف بالزرار الأحمر"
-            !store.masterEnabled -> "الخدمة شغالة بس التحكم مش مفعّل"
-            else -> "التحكم مفعّل — الحاجات اللي قفلتيها مستثناة"
+            !serviceEnabled(context) -> context.getString(R.string.cs_service_off)
+            store.killed -> context.getString(R.string.cs_killed)
+            !store.masterEnabled -> context.getString(R.string.cs_service_only)
+            else -> context.getString(R.string.cs_on)
         }
     }
 
@@ -54,9 +54,9 @@ object ControlStatus {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL,
-                "تحكم كامل",
+                context.getString(R.string.cs_full_control),
                 NotificationManager.IMPORTANCE_LOW
-            ).apply { description = "بيظهر طول ما كينو قادر يتحكم في الموبايل" }
+            ).apply { description = context.getString(R.string.cs_badge_note) }
             nm.createNotificationChannel(channel)
         }
         val open = PendingIntent.getActivity(
@@ -67,8 +67,8 @@ object ControlStatus {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("كينو بيتحكم في الموبايل")
-            .setContentText("الحاجات اللي قفلتيها مستثناة • دوس تقفله")
+            .setContentTitle(context.getString(R.string.cs_controlling))
+            .setContentText(context.getString(R.string.cs_short))
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(open)

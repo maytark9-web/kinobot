@@ -70,13 +70,13 @@ class VoiceActivity : AppCompatActivity() {
         renderLabels()
         renderSelected()
         findViewById<TextView>(R.id.tvVoiceStatus).text = VoiceStatus.line(this, settings)
-        tvEngine.text = "بجهز محرك الصوت…"
+        tvEngine.text = getString(R.string.vc_preparing)
 
         tts = TextToSpeech(this) { status ->
             ready = status == TextToSpeech.SUCCESS
             val t = tts
             if (!ready || t == null) {
-                tvEngine.text = "محرك الصوت على الجهاز مش متاح، فمفيش أصوات تتختار."
+                tvEngine.text = getString(R.string.vc_engine_missing)
                 return@TextToSpeech
             }
             try {
@@ -84,11 +84,11 @@ class VoiceActivity : AppCompatActivity() {
             } catch (_: Throwable) {
             }
             val engineName = try {
-                t.defaultVoice?.name ?: "افتراضي"
+                t.defaultVoice?.name ?: getString(R.string.vc_default)
             } catch (_: Throwable) {
-                "افتراضي"
+                getString(R.string.vc_default)
             }
-            tvEngine.text = "المحرك جاهز • الصوت الافتراضي: $engineName"
+            tvEngine.text = getString(R.string.vc_engine_ready, engineName)
             render()
         }
     }
@@ -123,7 +123,7 @@ class VoiceActivity : AppCompatActivity() {
             emptyList()
         }
         if (voices.isEmpty()) {
-            list.addView(note("محرك الصوت مش بيعلن أي أصوات على الجهاز ده."))
+            list.addView(note(getString(R.string.vc_no_voices)))
             renderSelected()
             return
         }
@@ -140,7 +140,7 @@ class VoiceActivity : AppCompatActivity() {
             val sameLang = v.locale.language == lang
             if (!shownHeader && !sameLang) {
                 shownHeader = true
-                list.addView(sectionLabel("أصوات لغات تانية"))
+                list.addView(sectionLabel(getString(R.string.vc_other_langs)))
             }
             list.addView(row(v))
         }
@@ -169,7 +169,7 @@ class VoiceActivity : AppCompatActivity() {
         texts.addView(name)
 
         val sub = TextView(this)
-        sub.text = "${v.locale.toLanguageTag()} • جودة ${v.quality}"
+        sub.text = getString(R.string.vc_quality, v.locale.toLanguageTag(), v.quality)
         sub.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
         sub.textSize = 12f
         texts.addView(sub)
@@ -177,7 +177,7 @@ class VoiceActivity : AppCompatActivity() {
         row.addView(texts)
 
         val tryBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
-        tryBtn.text = "سمعني"
+        tryBtn.text = getString(R.string.vc_hear)
         tryBtn.textSize = 13f
         tryBtn.isAllCaps = false
         tryBtn.minWidth = 0
@@ -211,7 +211,7 @@ class VoiceActivity : AppCompatActivity() {
     }
 
     private fun renderSelected() {
-        tvSelected.text = "الصوت المختار: " + settings.ttsVoice.ifBlank { "صوت الجهاز الافتراضي" }
+        tvSelected.text = getString(R.string.vc_selected) + settings.ttsVoice.ifBlank { getString(R.string.vc_default_voice) }
     }
 
     // ------------------------------------------------------------- preview
@@ -219,10 +219,10 @@ class VoiceActivity : AppCompatActivity() {
     private fun speakPreview(voiceName: String) {
         val t = tts ?: return
         if (!ready) {
-            tvEngine.text = "المحرك لسه بيجهز، جرب بعد ثانية."
+            tvEngine.text = getString(R.string.vc_engine_preparing)
             return
         }
-        val line = preview.text.toString().trim().ifBlank { "أهلاً، أنا كينو. ده صوتي على التليفون." }
+        val line = preview.text.toString().trim().ifBlank { getString(R.string.vc_sample) }
         try {
             if (voiceName.isBlank()) {
                 t.setLanguage(locale())
@@ -234,7 +234,7 @@ class VoiceActivity : AppCompatActivity() {
             t.setPitch(settings.ttsPitch)
             t.speak(line, TextToSpeech.QUEUE_FLUSH, null, "kino-voice-preview")
         } catch (e: Throwable) {
-            tvEngine.text = "الصوت مش راضي ينطق: ${e.message}"
+            tvEngine.text = getString(R.string.vc_speak_failed, e.message.toString())
         }
     }
 

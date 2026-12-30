@@ -68,6 +68,10 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
     private var pendingWakeStart = false
     private var chipMode: ChipMode = ChipMode.NORMAL
     private var pendingDataQuestion: String? = null
+    private lateinit var chatStore: ChatStore
+    private lateinit var welcomeCard: View
+    private var actionRow: View? = null
+    private var actionRowFor: View? = null
 
     /** Data analysis can take one file or photo; text is read here, images go to the vision model. */
     private val attachForAnalysis = registerForActivityResult(
@@ -135,10 +139,10 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
                 ScreenCaptureFlow.startWith(this, result.resultCode, data)
             ) {
                 startActivity(LiveScreenActivity.intent(this))
-                append("النظام: لايف الشاشة فتح. اللقطات بتفضل على التليفون.")
-                cont?.complete("فتحت لايف شاشتك، وأنا شايف الشاشة دلوقتي.")
+                append(getString(R.string.ma_live_opened))
+                cont?.complete(getString(R.string.ma_live_open_now))
             } else {
-                cont?.complete("موافقة تصوير الشاشة اتلغت، فمش هقدر أشوف الشاشة.")
+                cont?.complete(getString(R.string.ma_capture_cancelled))
             }
         }
 
@@ -160,7 +164,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         speaker.setLanguage(settings.speechLang)
         speaker.onSpeaking = { speaking ->
             if (speaking) setStatus("بتكلم…")
-            else if (!voice.isListening()) setStatus("جاهز")
+            else if (!voice.isListening()) setStatus(getString(R.string.ma_ready))
         }
         translator = TranslationLayer(this)
         historyStore = HistoryStore(this)
@@ -176,6 +180,8 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         btnHistory = findViewById(R.id.btnHistory)
         input = findViewById(R.id.input)
         chatList = findViewById(R.id.chatList)
+        welcomeCard = findViewById(R.id.welcomeCard)
+        chatStore = ChatStore(this)
         thinkingRow = findViewById(R.id.thinkingRow)
         status = findViewById(R.id.status)
         badge = findViewById(R.id.badge)
@@ -183,6 +189,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         btnWrong = findViewById(R.id.btnWrong)
         stepPanel = findViewById(R.id.stepPanel)
         stepTitle = findViewById(R.id.stepTitle)
+        loadTranscript()
         aliasStore = AliasRuleStore(this)
         StepBus.listen(stepListener)
         renderSteps()
@@ -197,27 +204,27 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
 
         voice = VoiceInput(
             this,
-            onReady = { setStatus("بتسمع…") },
-            onPartial = { setStatus("بتسمع: $it") },
+            onReady = { setStatus(getString(R.string.ma_listening)) },
+            onPartial = { setStatus(getString(R.string.ma_listening_text, it)) },
             onFinal = { text ->
-                setStatus("بفكر…")
+                setStatus(getString(R.string.ma_thinking))
                 StepBus.finish()
-                StepBus.add(StepBus.Kind.ANALYSING, "بيفهم الأمر")
+                StepBus.add(StepBus.Kind.ANALYSING, getString(R.string.ma_understanding))
                 handleUtterance(text)
             },
             onRms = { level -> if (this::btnTalk.isInitialized) btnTalk.amplitude = level },
             onError = { code, message ->
-                setStatus("جاهز")
+                setStatus(getString(R.string.ma_ready))
                 if (voice.usedOnDevice && code != 5) {
                     if (Device.isOnline(this) && !onlineFallbackTried) {
                         onlineFallbackTried = true
-                        append("النظام: التعرف من غير نت مش متاح على الجهاز، بجرب التعرف بالنت.")
+                        append(getString(R.string.ma_offline_recognizer))
                         startListening(preferOnDevice = false)
                         return@VoiceInput
                     }
                 }
                 if (code != 5) {
-                    append("كينو: مش سامعك، قول تاني.")
+                    append(getString(R.string.ma_bubble_bot_prefix) + " " + getString(R.string.ma_didnt_hear))
                     sayPhrase(Phrases.DIDNT_HEAR)
                 }
             },
@@ -263,7 +270,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         val cmd = intent?.getStringExtra(EXTRA_COMMAND)?.trim().orEmpty()
         if (cmd.isNotBlank()) {
             intent?.removeExtra(EXTRA_COMMAND)
-            append("(من السماع في الخلفية) $cmd")
+            append(getString(R.string.ma_from_wake, cmd))
             handleUtterance(cmd)
         }
     }
@@ -309,7 +316,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             lifecycleScope.launch {
                 val granted = ensurePermission(Manifest.permission.RECORD_AUDIO)
                 if (granted) startListening(true)
-                else append("النظام: محتاج إذن المايك عشان تسمعني.")
+                else append(getString(R.string.ma_need_mic_system))
             }
             return
         }
@@ -319,10 +326,10 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
 
     private fun startListening(preferOnDevice: Boolean) {
         StepBus.beginRun()
-        StepBus.add(StepBus.Kind.LISTENING, "بيسمعك")
+        StepBus.add(StepBus.Kind.LISTENING, getString(R.string.ma_hears_you))
         renderSteps()
         voice.start(settings.speechLang, preferOnDevice)
-        setStatus(if (preferOnDevice) "بتسمع (على الجهاز)…" else "بتسمع (بالنت)…")
+        setStatus(if (preferOnDevice) getString(R.string.ma_listening_device) else getString(R.string.ma_listening_net))
     }
 
     /** Long press: the mic stays open in the background until three minutes of silence. */
@@ -359,7 +366,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             PackageManager.PERMISSION_GRANTED
         ) {
             val line = getString(R.string.contacts_need_permission)
-            append("كينو: $line")
+            append(getString(R.string.ma_bubble_bot_prefix) + " " + line)
             say(line)
             return
         }
@@ -367,14 +374,14 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         when {
             matches.isEmpty() -> {
                 val line = CallFlow.noNumber(name)
-                append("كينو: $line")
+                append(getString(R.string.ma_bubble_bot_prefix) + " " + line)
                 say(line)
                 historyStore.add(HistoryStore.Entry(System.currentTimeMillis(), raw, line, emptyList()))
-                setStatus("جاهز")
+                setStatus(getString(R.string.ma_ready))
             }
             matches.size > 1 -> {
                 val line = CallFlow.multiple(matches)
-                append("كينو: $line")
+                append(getString(R.string.ma_bubble_bot_prefix) + " " + line)
                 speaker.speak(line) {
                     listenOnce(CallFlow.CONFIRM_MS, onHeard = { heard ->
                         val pick = matches.firstOrNull { m ->
@@ -390,7 +397,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
 
     private fun confirmAndDial(match: ContactMatch, raw: String) {
         val line = CallFlow.announcement(match)
-        append("كينو: $line")
+        append(getString(R.string.ma_bubble_bot_prefix) + " " + line)
         speaker.speak(line) {
             listenOnce(CallFlow.CONFIRM_MS, onHeard = { heard ->
                 when {
@@ -402,7 +409,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
     }
 
     private fun dial(match: ContactMatch, raw: String) {
-        setStatus("بنفذ…")
+        setStatus(getString(R.string.ma_running))
         val args = org.json.JSONObject()
             .put("number", match.number)
             .put("display", "${match.name} (${match.number})")
@@ -413,15 +420,15 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             historyStore.add(
                 HistoryStore.Entry(System.currentTimeMillis(), raw, res.spoken, listOf("place_call ${match.number}"), res.outcome)
             )
-            setStatus("جاهز")
+            setStatus(getString(R.string.ma_ready))
         }
     }
 
     private fun cancelCall() {
         val line = CallFlow.cancelled()
-        append("كينو: $line")
+        append(getString(R.string.ma_bubble_bot_prefix) + " " + line)
         say(line)
-        setStatus("جاهز")
+        setStatus(getString(R.string.ma_ready))
     }
 
     /** One short listening turn: five seconds, then it gives up and cancels. */
@@ -446,7 +453,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         )
         voiceConfirm = v
         v.start(settings.speechLang, preferOnDevice = true)
-        setStatus("بتسمع…")
+        setStatus(getString(R.string.ma_listening))
         confirmJob = lifecycleScope.launch {
             delay(ms)
             if (!confirmDone) {
@@ -460,7 +467,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
 
     private fun stopListening() {
         voice.stopListening()
-        setStatus("بفكر…")
+        setStatus(getString(R.string.ma_thinking))
     }
 
     private fun sendTyped() {
@@ -476,7 +483,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
     private fun handleUtterance(text: String) {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
-        append("أنت: $trimmed")
+        append(getString(R.string.ma_bubble_user_prefix) + " " + trimmed)
         lastUtterance = trimmed
         lastUnderstood = ""
         btnWrong.visibility = View.VISIBLE
@@ -489,9 +496,9 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             lifecycleScope.launch {
                 setStatus("بنفذ ${commands.size} أوامر…")
                 val result = CommandQueue.run(commands) { cmd -> executeOne(cmd) }
-                append("كينو: ${result.summary}")
+                append(getString(R.string.ma_bubble_bot_prefix) + " " + result.summary)
                 say(result.summary)
-                setStatus("جاهز")
+                setStatus(getString(R.string.ma_ready))
             }
             return
         }
@@ -508,15 +515,15 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             if (!translator.isArabic(lang)) {
                 val ar = translator.toArabic(text, lang)
                 if (ar == null) {
-                    val msg = "مش قادر أترجم الأمر ده من غير نت. ممكن تعيده تاني؟"
-                    append("كينو: $msg")
+                    val msg = getString(R.string.ma_cant_translate_offline)
+                    append(getString(R.string.ma_bubble_bot_prefix) + " " + msg)
                     say(msg)
-                    setStatus("جاهز")
+                    setStatus(getString(R.string.ma_ready))
                     return false
                 }
                 working = ar
                 replyLang = lang
-                append("(اتترجم: $ar)")
+                append(getString(R.string.ma_translated, ar))
             }
         }
         val local = LocalIntents.parse(working, aliasStore.all())
@@ -531,11 +538,11 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
     private suspend fun runLocal(result: LocalResult, raw: String, online: Boolean): Boolean {
         when (result) {
             is LocalResult.Say -> {
-                append("كينو: ${result.text}")
+                append(getString(R.string.ma_bubble_bot_prefix) + " " + result.text)
                 lastUnderstood = result.text
                 say(result.text)
                 historyStore.add(HistoryStore.Entry(System.currentTimeMillis(), raw, result.text, emptyList()))
-                setStatus("جاهز")
+                setStatus(getString(R.string.ma_ready))
                 return true
             }
             is LocalResult.Act -> {
@@ -543,7 +550,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
                     startCallFlow(result.args.optString("name"), raw)
                     return true
                 }
-                setStatus("بنفذ…")
+                setStatus(getString(R.string.ma_running))
                 StepBus.add(StepBus.Kind.TOOL, ToolSpecs.byName(result.tool)?.arabic ?: result.tool)
                 val res = runner.execute(result.tool, result.args)
                 StepBus.add(
@@ -559,18 +566,18 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
                         System.currentTimeMillis(), raw, res.spoken, steps.toList(), res.outcome
                     )
                 )
-                setStatus("جاهز")
+                setStatus(getString(R.string.ma_ready))
                 return res.ok
             }
             LocalResult.Unknown -> {
                 if (settings.offlineMode == "local_only") {
-                    needsInternet(raw, "الوضع محلي بس، والأمر ده مش من الأوامر المحلية.")
+                    needsInternet(raw, getString(R.string.ma_local_only_unknown))
                 } else if (!settings.hasKey) {
-                    needsInternet(raw, "مفيش مفتاح موديل في الإعدادات، والأمر ده مش من الأوامر المحلية.")
+                    needsInternet(raw, getString(R.string.ma_no_key_unknown))
                 } else if (online) {
                     return runCloud(raw)
                 } else {
-                    needsInternet(raw, "مفيش نت، والأمر ده مش من الأوامر المحلية.")
+                    needsInternet(raw, getString(R.string.ma_no_net_unknown))
                 }
                 return false
             }
@@ -579,22 +586,22 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
 
     private fun needsInternet(raw: String, reason: String) {
         pendingStore.add(raw)
-        val text = "$reason حفظته في الأوامر المعلقة، ولما النت يرجع اضغط على الزرار اللي فوق."
-        append("كينو: $text")
+        val text = getString(R.string.ma_saved_pending, reason)
+        append(getString(R.string.ma_bubble_bot_prefix) + " " + text)
         say(text)
-        setStatus("جاهز")
+        setStatus(getString(R.string.ma_ready))
         refreshPending()
     }
 
     private suspend fun runCloud(text: String): Boolean {
-        setStatus("بفكر…")
+        setStatus(getString(R.string.ma_thinking))
         return try {
             val extra = chipMode.systemExtra
             val reply = loop.run(text, extra) { event ->
                 when (event) {
                     is AgentEvent.ToolStarted -> {
                         val arabic = ToolSpecs.byName(event.name)?.arabic ?: event.name
-                        setStatus("بنفذ: $arabic")
+                        setStatus(getString(R.string.ma_running_tool, arabic))
                         append("⚙ $arabic ${event.args}")
                         steps.add("${event.name} ${event.args}")
                         StepBus.add(StepBus.Kind.TOOL, arabic)
@@ -621,7 +628,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
                     if (ar != null) shown = ar
                 }
             }
-            append("كينو: $shown")
+            append(getString(R.string.ma_bubble_bot_prefix) + " " + shown)
             lastUnderstood = shown
             say(shown)
             val outcome = if (steps.any { it.startsWith("✗") || it.contains("failed") }) {
@@ -634,19 +641,19 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             )
             outcome == HistoryStore.OUTCOME_OK
         } catch (e: BrainException) {
-            val msg = e.message ?: "الموديل مش متاح"
-            append("كينو: $msg")
+            val msg = e.message ?: getString(R.string.ma_model_unavailable)
+            append(getString(R.string.ma_bubble_bot_prefix) + " " + msg)
             say(msg)
             false
         } catch (e: Exception) {
-            append("كينو: مش قادر أوصل للموديل دلوقتي.")
+            append(getString(R.string.ma_bubble_bot_prefix) + " " + getString(R.string.ma_cant_reach_model))
             say("مش قادر أوصل للموديل دلوقتي.")
             pendingStore.add(text)
             refreshPending()
             false
         } finally {
             chipMode = ChipMode.NORMAL
-            setStatus("جاهز")
+            setStatus(getString(R.string.ma_ready))
         }
     }
 
@@ -698,23 +705,23 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
                     val result = withContext(Dispatchers.IO) {
                         runner.execute("web_search", org.json.JSONObject().put("query", q))
                     }
-                    append("كينو: " + result.spoken)
+                    append(getString(R.string.ma_bubble_bot_prefix) + " " + result.spoken)
                     say(result.spoken)
                 }
                 ""
             }
         }
         findViewById<MaterialButton>(R.id.chipCall).setOnClickListener {
-            askThen("اتصال بمين؟", "الاسم أو الرقم") { "اتصل بـ $it" }
+            askThen(getString(R.string.ma_call_who), getString(R.string.ma_name_or_number)) { getString(R.string.ma_call_to, it) }
         }
         findViewById<MaterialButton>(R.id.chipAlarm).setOnClickListener {
-            askThen("المنبه الساعة كام؟", "مثال: 7 الصبح أو 6:30") { "اعملي منبه الساعة $it" }
+            askThen(getString(R.string.ma_alarm_time), getString(R.string.ma_alarm_example)) { getString(R.string.ma_alarm_at, it) }
         }
         findViewById<MaterialButton>(R.id.chipApp).setOnClickListener {
-            askThen("تفتح أنهي تطبيق؟", "مثال: واتساب") { "افتح $it" }
+            askThen(getString(R.string.ma_which_app), getString(R.string.ma_app_example)) { getString(R.string.ma_open_app, it) }
         }
         findViewById<MaterialButton>(R.id.chipScreen).setOnClickListener {
-            handleUtterance("اقرا الشاشه")
+            handleUtterance(getString(R.string.ma_read_screen_cmd))
         }
         findViewById<MaterialButton>(R.id.chipAgent).setOnClickListener {
             startActivity(Intent(this, AgentRunActivity::class.java))
@@ -729,11 +736,11 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         MaterialAlertDialogBuilder(this)
             .setTitle(title)
             .setView(field)
-            .setPositiveButton("تمام") { _, _ ->
+            .setPositiveButton(getString(R.string.ma_ok)) { _, _ ->
                 val answer = field.text.toString().trim()
                 if (answer.isNotBlank()) handleUtterance(build(answer))
             }
-            .setNegativeButton("إلغاء", null)
+            .setNegativeButton(getString(R.string.ma_cancel), null)
             .show()
     }
 
@@ -753,12 +760,12 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             ""
         }
         if (saved.isBlank()) {
-            append("كينو: مش قادر أحفظ الصورة.")
+            append(getString(R.string.ma_bubble_bot_prefix) + " " + getString(R.string.ma_cant_save_photo))
             return@registerForActivityResult
         }
         settings.avatarPath = saved
         refreshAvatar()
-        append("كينو: " + getString(R.string.avatar_saved))
+        append(getString(R.string.ma_bubble_bot_prefix) + " " + getString(R.string.avatar_saved))
     }
 
     /** The blob when he has no photo, his photo once he picks one. */
@@ -810,7 +817,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             } catch (_: Throwable) {
             }
             refreshAvatar()
-            append("كينو: " + getString(R.string.avatar_reset_done))
+            append(getString(R.string.ma_bubble_bot_prefix) + " " + getString(R.string.avatar_reset_done))
         }
         // Below the whole header, so the status line is never left half-covered.
         val anchor = findViewById<android.view.View>(R.id.headerBar)
@@ -833,7 +840,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             setInCallHelper(checked, swInCall, view.findViewById(R.id.tvInCallState))
         }
 
-        view.findViewById<TextView>(R.id.tvControlLine).text = "تحكم كامل: " + ControlStatus.summary(this)
+        view.findViewById<TextView>(R.id.tvControlLine).text = getString(R.string.ma_control_prefix) + ControlStatus.summary(this)
 
         view.findViewById<TextView>(R.id.tvToolCount).text =
             "الأدوات: ${ToolRegistry.count()} • ${ToolRegistry.gated().size} منها بتسألك قبل ما تنفذ"
@@ -881,7 +888,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
                 startWakeNow(sw)
             } else {
                 WakeService.stop(this)
-                append("السماع في الخلفية وقف.")
+                append(getString(R.string.ma_wake_off))
             }
         }
     }
@@ -889,18 +896,18 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
     private fun startWakeNow(sw: MaterialSwitch?) {
         val ok = WakeService.start(this)
         if (!ok) {
-            append("النظام: مش قادر أشغل السماع في الخلفية على الجهاز ده.")
+            append(getString(R.string.ma_service_failed))
             sw?.isChecked = false
             settings.wakeEnabled = false
         } else {
-            append("السماع شغال. قول «كينو» وهو هيرد.")
+            append(getString(R.string.ma_wake_on))
         }
     }
 
     private fun inCallStateLine(): String = when {
-        !settings.inCallHelper -> "مقفول. شغله عشان يظهر زرار كينو وقت المكالمة."
-        !InCallHelperService.canDrawOverlay(this) -> "محتاج إذن «الرسم فوق التطبيقات» عشان الزرار يظهر."
-        else -> "شغال. الزرار العايم هيظهر أول ما تبدأ مكالمة."
+        !settings.inCallHelper -> getString(R.string.ma_incall_off)
+        !InCallHelperService.canDrawOverlay(this) -> getString(R.string.ma_incall_need_overlay)
+        else -> getString(R.string.ma_incall_running)
     }
 
     private fun setInCallHelper(checked: Boolean, sw: MaterialSwitch, note: TextView) {
@@ -914,13 +921,13 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             if (!ensurePermission(Manifest.permission.READ_PHONE_STATE)) {
                 settings.inCallHelper = false
                 sw.isChecked = false
-                note.text = "من غير إذن حالة المكالمة مفيش زرار."
+                note.text = getString(R.string.ma_incall_no_call_state)
                 return@launch
             }
             if (!InCallHelperService.canDrawOverlay(this@MainActivity)) {
                 settings.inCallHelper = false
                 sw.isChecked = false
-                note.text = "اسمح بـ«الرسم فوق التطبيقات»، وبعدها شغل الزرار تاني."
+                note.text = getString(R.string.ma_overlay_permission)
                 try {
                     startActivity(
                         Intent(
@@ -937,7 +944,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             if (!ok) {
                 settings.inCallHelper = false
                 sw.isChecked = false
-                note.text = "مش قادر أشغل خدمة المكالمات على الجهاز ده."
+                note.text = getString(R.string.ma_cant_start_incall)
                 return@launch
             }
             note.text = inCallStateLine()
@@ -951,14 +958,14 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             return
         }
         if (!Device.isOnline(this)) {
-            append("النظام: لسه مفيش نت.")
+            append(getString(R.string.ma_no_net_system))
             return
         }
         val first = all.first()
         pendingStore.clear()
         for (t in all.drop(1)) pendingStore.add(t)
         refreshPending()
-        append("بجرب الأمر المحفوظ: $first")
+        append(getString(R.string.ma_trying_saved, first))
         handleUtterance(first)
     }
 
@@ -966,24 +973,124 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
 
     /** Everything the app says lands in the transcript as a real bubble, not a text blob. */
     private fun append(line: String) {
-        ChatBubbles.append(this, chatList, thinkingRow, line)
+        val trimmed = line.trim()
+        if (trimmed.isNotBlank()) {
+            val user = getString(R.string.ma_bubble_user_prefix)
+            val bot = getString(R.string.ma_bubble_bot_prefix)
+            when {
+                trimmed.startsWith(user) ->
+                    chatStore.add(true, trimmed.removePrefix(user).trim())
+                trimmed.startsWith(bot) ->
+                    chatStore.add(false, trimmed.removePrefix(bot).trim())
+            }
+        }
+        ChatBubbles.append(this, chatList, thinkingRow, line) { view, text -> showMessageActions(view, text) }
+        hideWelcomeIfNeeded()
         scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
     }
 
+    /** The welcome card is for the first run only; history means he is past it. */
+    private fun hideWelcomeIfNeeded() {
+        if (!this::welcomeCard.isInitialized) return
+        welcomeCard.visibility =
+            if (chatStore.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    /** Replays everything stored on the phone, oldest first, and keeps it all. */
+    private fun loadTranscript() {
+        for (m in chatStore.all()) {
+            val prefix = getString(
+                if (m.fromUser) R.string.ma_bubble_user_prefix else R.string.ma_bubble_bot_prefix
+            )
+            ChatBubbles.append(this, chatList, thinkingRow, "$prefix ${m.text}") { view, text ->
+                showMessageActions(view, text)
+            }
+        }
+        hideWelcomeIfNeeded()
+    }
+
+    // ------------------------------------------------------- message actions (copy/delete/share)
+
+    private fun showMessageActions(anchor: View, text: String) {
+        dismissActions()
+        val row = MessageActions.build(
+            this,
+            onCopy = { copyMessage(text) },
+            onDelete = { confirmDelete(anchor, text) },
+            onShare = { shareMessage(text) }
+        )
+        val wrapper = LinearLayout(this)
+        wrapper.orientation = LinearLayout.HORIZONTAL
+        wrapper.setPadding(0, dp(2), 0, dp(4))
+        wrapper.addView(row)
+        val parent = anchor.parent as? LinearLayout
+        val index = if (parent != null) chatList.indexOfChild(parent) else -1
+        if (index >= 0) chatList.addView(wrapper, index + 1) else chatList.addView(wrapper)
+        actionRow = wrapper
+        actionRowFor = anchor
+        scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+    }
+
+    private fun dismissActions() {
+        val row = actionRow ?: return
+        (row.parent as? android.view.ViewGroup)?.removeView(row)
+        actionRow = null
+        actionRowFor = null
+    }
+
+    private fun copyMessage(text: String) {
+        val clipboard = getSystemService(android.content.ClipboardManager::class.java)
+        clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Kino", text))
+        append(getString(R.string.ma_bubble_bot_prefix) + " " + getString(R.string.msg_copied))
+    }
+
+    private fun shareMessage(text: String) {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        startActivity(Intent.createChooser(send, getString(R.string.msg_share_chooser)))
+    }
+
+    private fun confirmDelete(anchor: View, text: String) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.msg_delete_title))
+            .setMessage(getString(R.string.msg_delete_body))
+            .setPositiveButton(getString(R.string.msg_delete_yes)) { _, _ -> deleteMessage(anchor, text) }
+            .setNegativeButton(getString(R.string.ma_cancel), null)
+            .show()
+    }
+
+    private fun deleteMessage(anchor: View, text: String) {
+        val parent = anchor.parent as? android.view.ViewGroup
+        chatStore.deleteByText(text)
+        parent?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+        dismissActions()
+        hideWelcomeIfNeeded()
+    }
+
     private fun setStatus(text: String) {
+        val arListening = text.startsWith("بتسمع")
+        val enListening = text.startsWith("Listening")
+        val arThinking = text.startsWith("بفكر") || text.startsWith("بنفذ") ||
+            text.startsWith("مستني") || text.startsWith("بجرب")
+        val enThinking = text.startsWith("Thinking") || text.startsWith("Running") ||
+            text.startsWith("Waiting") || text.startsWith("Trying")
+        val arSpeaking = text.startsWith("بتكلم")
+        val enSpeaking = text.startsWith("Speaking")
+
         val shown = when {
-            text.startsWith("جاهز") -> getString(R.string.status_ready)
-            text.startsWith("بتسمع") -> getString(R.string.status_listening)
-            text.startsWith("بفكر") -> getString(R.string.status_thinking)
-            text.startsWith("بتكلم") -> getString(R.string.status_speaking)
+            arListening || enListening -> getString(R.string.status_listening)
+            arSpeaking || enSpeaking -> getString(R.string.status_speaking)
+            arThinking || enThinking -> getString(R.string.status_thinking)
             else -> text
         }
         status.text = shown
+
         val mic = when {
-            text.startsWith("بتسمع") -> MicButton.State.LISTENING
-            text.startsWith("بتكلم") -> MicButton.State.SPEAKING
-            text.startsWith("بفكر") || text.startsWith("بنفذ") ||
-                text.startsWith("مستني") || text.startsWith("بجرب") -> MicButton.State.THINKING
+            arListening || enListening -> MicButton.State.LISTENING
+            arSpeaking || enSpeaking -> MicButton.State.SPEAKING
+            arThinking || enThinking -> MicButton.State.THINKING
             else -> MicButton.State.IDLE
         }
         if (this::btnTalk.isInitialized) btnTalk.state = mic
@@ -1025,22 +1132,22 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             btnPending.visibility = View.GONE
         } else {
             btnPending.visibility = View.VISIBLE
-            btnPending.text = "عندك $n أمر معلق — دوس تجربهم"
+            btnPending.text = getString(R.string.ma_pending_count, n)
         }
     }
 
     private fun logMisfire() {
         val inputView = EditText(this)
-        inputView.hint = "كنت عايز أقول إيه؟"
+        inputView.hint = getString(R.string.ma_what_did_you_mean)
         inputView.setTextColor(getColor(R.color.text_primary))
         MaterialAlertDialogBuilder(this)
-            .setTitle("ده مش اللي قصدته")
+            .setTitle(getString(R.string.ma_not_what_i_meant))
             .setMessage(
                 "اللي سمعته: «$lastUtterance»\nاللي فهمته: «${lastUnderstood.ifBlank { "مفيش" }}»\n\n" +
-                    "اكتب اللي كنت عايزه، وهيتحول لقاعدة محلية تتنفذ بعد كده."
+                    getString(R.string.ma_misfire_hint)
             )
             .setView(inputView)
-            .setPositiveButton("سجل") { _, _ ->
+            .setPositiveButton(getString(R.string.ma_save)) { _, _ ->
                 val want = inputView.text.toString().trim()
                 MisfireStore(this).add(lastUtterance, lastUnderstood, want)
                 val parsed = LocalIntents.parse(want)
@@ -1049,11 +1156,11 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
                     append("النظام: سجلت قاعدة: لما أقول «$lastUtterance» أنفذ ${parsed.tool}. تقدر تحذفها من الإعدادات.")
                     renderSteps()
                 } else {
-                    append("النظام: سجلت إن الأمر ده غلط. لما تكتب أمر محلي واضح هيتحول لقاعدة.")
+                    append(getString(R.string.ma_misfire_logged))
                 }
                 btnWrong.visibility = View.GONE
             }
-            .setNegativeButton("إلغاء", null)
+            .setNegativeButton(getString(R.string.ma_cancel), null)
             .show()
     }
 
@@ -1064,7 +1171,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         card?.visibility = if (snapshot.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
         StepPanel.bind(this, stepPanel, snapshot)
         if (this::stepTitle.isInitialized) {
-            stepTitle.text = "شاشة كينو • " + StepBus.statusLine()
+            stepTitle.text = getString(R.string.ma_screen_ready) + StepBus.statusLine()
         }
     }
 
@@ -1109,7 +1216,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         }
         StepBus.add(
             if (granted) StepBus.Kind.RESULT else StepBus.Kind.NOTE,
-            if (granted) "وافقت على ${request.title}" else "لغيت ${request.title}"
+            if (granted) getString(R.string.ma_approved_title, request.title) else getString(R.string.ma_cancelled_title, request.title)
         )
         pendingGate = null
         return granted
@@ -1176,10 +1283,10 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
     override suspend fun openLiveScreen(): String = withContext(Dispatchers.Main) {
         if (ScreenCaptureService.running) {
             startActivity(LiveScreenActivity.intent(this@MainActivity))
-            return@withContext "لايف الشاشة مفتوح بالفعل."
+            return@withContext getString(R.string.ma_live_already_open)
         }
         val intent = ScreenCaptureFlow.consentIntent(this@MainActivity)
-            ?: return@withContext "الجهاز ده مش بيدعم تصوير الشاشة."
+            ?: return@withContext getString(R.string.ma_no_screen_capture)
         val answer = CompletableDeferred<String>()
         liveScreenCont = answer
         screenConsentLauncher.launch(intent)
@@ -1195,7 +1302,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         val answer = CompletableDeferred<Int>()
         appChoice = answer
         MaterialAlertDialogBuilder(this@MainActivity)
-            .setTitle("تقصدي أنهي واحد؟")
+            .setTitle(getString(R.string.ma_which_one))
             .setItems(candidates.toTypedArray()) { _, which ->
                 appChoice?.complete(which)
             }
@@ -1219,7 +1326,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
                     startWakeNow(null)
                 } else {
                     settings.wakeEnabled = false
-                    append("مفيش إذن المايك، فكينو مش هيسمع الاسم.")
+                    append(getString(R.string.ma_no_mic_wake))
                 }
             }
         }

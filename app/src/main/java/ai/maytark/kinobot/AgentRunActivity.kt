@@ -39,9 +39,9 @@ class AgentRunActivity : AppCompatActivity() {
                 ScreenCaptureFlow.startWith(this, result.resultCode, data)
             if (ok) {
                 startActivity(LiveScreenActivity.intent(this))
-                say("فتحت تصوير الشاشة. دوس ابدأ تاني.")
+                say(getString(R.string.ag2_capture_opened))
             } else {
-                say("من غير إذن تصوير الشاشة، الوكيل مش هيقدر يشوف حاجة.")
+                say(getString(R.string.ag2_no_consent))
             }
         }
 
@@ -59,13 +59,13 @@ class AgentRunActivity : AppCompatActivity() {
         btnStart.setOnClickListener { begin() }
         btnStop.setOnClickListener {
             stopRequested = true
-            say("بوقف…")
+            say(getString(R.string.ag2_stopping))
         }
         render()
     }
 
     private fun render() {
-        tvLog.text = if (lines.isEmpty()) "لسه مفيش خطوات." else lines.joinToString("\n")
+        tvLog.text = if (lines.isEmpty()) getString(R.string.ag2_no_steps) else lines.joinToString("\n")
     }
 
     private fun say(text: String) {
@@ -80,24 +80,24 @@ class AgentRunActivity : AppCompatActivity() {
     private fun begin() {
         val goal = edGoal.text.toString().trim()
         if (goal.isBlank()) {
-            say("اكتب الهدف الأول.")
+            say(getString(R.string.ag2_goal_first))
             return
         }
         if (running) return
         // Preflight: no key, no accessibility, no capture: one Arabic sentence and stop.
         if (!settings.hasKey) {
-            say("مفيش مفتاح موديل في الإعدادات، والوكيل محتاج الموديل. حط المفتاح الأول.")
+            say(getString(R.string.ag2_no_key))
             return
         }
         val service = KinoAccessibilityService.instance
         if (service == null || !service.ready()) {
-            say("الوكيل محتاج «تحكم كامل» شغال. افتح الإعدادات وشغّله.")
+            say(getString(R.string.ag2_need_control))
             return
         }
         if (!ScreenCaptureService.running || !ScreenFrames.isFresh(60000)) {
             val intent = ScreenCaptureFlow.consentIntent(this)
             if (intent == null) {
-                say("التليفون ده مش بيدعم تصوير الشاشة، فالوكيل مش هيشتغل.")
+                say(getString(R.string.ag2_no_capture))
                 return
             }
             captureLauncher.launch(intent)
@@ -113,7 +113,7 @@ class AgentRunActivity : AppCompatActivity() {
         render()
         btnStart.isEnabled = false
         btnStop.isEnabled = true
-        say("شغال…")
+        say(getString(R.string.ag2_running))
 
         val client = ChatClient(settings.baseUrl, settings.apiKey, settings.model)
         val mode = AgentMode(
@@ -124,9 +124,9 @@ class AgentRunActivity : AppCompatActivity() {
                 runOnUiThread {
                     when (event) {
                         is AgentStepEvent.Step -> append("${event.index}. ${event.action.describe()}" + if (event.ok) " ✓" else " ✗")
-                        is AgentStepEvent.NeedsConfirmation -> say("مستني إذنك: ${event.why}")
-                        is AgentStepEvent.Stopped -> say("وقفت: ${event.reason}")
-                        is AgentStepEvent.Finished -> say("خلصت: ${event.summary}")
+                        is AgentStepEvent.NeedsConfirmation -> say(getString(R.string.ag2_waiting_permission, event.why))
+                        is AgentStepEvent.Stopped -> say(getString(R.string.ag2_stopped_reason, event.reason))
+                        is AgentStepEvent.Finished -> say(getString(R.string.ag2_done_summary, event.summary))
                     }
                 }
             },
@@ -138,7 +138,7 @@ class AgentRunActivity : AppCompatActivity() {
             val result = try {
                 mode.run(goal)
             } catch (t: Throwable) {
-                AgentRun(emptyList(), false, "حصلت مشكلة في الوكيل")
+                AgentRun(emptyList(), false, getString(R.string.ag2_problem))
             }
             withContext(Dispatchers.Main) {
                 running = false
@@ -158,10 +158,10 @@ class AgentRunActivity : AppCompatActivity() {
         withContext(Dispatchers.Main) {
             pendingConfirm = answer
             MaterialAlertDialogBuilder(this@AgentRunActivity)
-                .setTitle("الخطوة دي فيها $why")
-                .setMessage(action.describe() + "\n\nأكمل؟")
-                .setPositiveButton("موافق") { _, _ -> answer.complete(true) }
-                .setNegativeButton("إلغاء") { _, _ -> answer.complete(false) }
+                .setTitle(getString(R.string.ag2_step_risk, why))
+                .setMessage(action.describe() + getString(R.string.ag2_continue))
+                .setPositiveButton(getString(R.string.ag2_agree)) { _, _ -> answer.complete(true) }
+                .setNegativeButton(getString(R.string.ag2_cancel)) { _, _ -> answer.complete(false) }
                 .setOnCancelListener { answer.complete(false) }
                 .show()
         }

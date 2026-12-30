@@ -58,7 +58,7 @@ class ControlActivity : AppCompatActivity() {
 
         swMaster.setOnCheckedChangeListener { _, checked ->
             if (checked && !ControlStatus.serviceEnabled(this)) {
-                tvServiceNote.text = "الخدمة لسه مقفولة في إعدادات أندرويد. افتحها من الزرار اللي تحت، وبعدها ارجع هنا."
+                tvServiceNote.text = getString(R.string.ct2_service_closed)
                 openAccessibilitySettings()
                 swMaster.isChecked = false
                 return@setOnCheckedChangeListener
@@ -84,7 +84,7 @@ class ControlActivity : AppCompatActivity() {
             swMaster.isChecked = false
             ControlStatus.refresh(this)
             render()
-            tvServiceNote.text = "التحكم اتقفل. مفيش أي ضغطة هتتنفذ لحد ما تفتحه تاني."
+            tvServiceNote.text = getString(R.string.ct2_off_now)
         }
 
         findViewById<MaterialButton>(R.id.btnPickContact).setOnClickListener { pickContact.launch(null) }
@@ -137,15 +137,15 @@ class ControlActivity : AppCompatActivity() {
         }
         tvServiceNote.text = when {
             !serviceOn ->
-                "الخدمة مقفولة في إعدادات أندرويد، فكينو مش قادر يتحكم في أي تطبيق دلوقتي. " +
-                    "افتحها من الزرار اللي تحت، وبعدها شغل المفتاح."
+                getString(R.string.ct2_service_closed_body) +
+                    getString(R.string.ct2_open_then_switch)
             store.killed ->
-                "التحكم متوقف بالزرار الأحمر. مفيش أي ضغطة هتتنفذ لحد ما تشغله تاني."
+                getString(R.string.ct2_killed)
             !store.masterEnabled ->
-                "الخدمة شغالة بس التحكم مش مفعّل، فمفيش أي ضغطة أو كتابة."
+                getString(R.string.ct2_service_only)
             else ->
-                "التحكم شغال دلوقتي: كينو يقدر يقرا الشاشة، يدوس، ويكتب — " +
-                    "والحاجات اللي قفلتها تحت مستثناة."
+                getString(R.string.ct2_on_body) +
+                    getString(R.string.ct2_excluded_tail)
         }
         renderLists()
     }
@@ -153,12 +153,12 @@ class ControlActivity : AppCompatActivity() {
     private fun renderLists() {
         val ex = store.exclusions
         tvContacts.text = if (ex.blockedContacts.isEmpty()) {
-            "مفيش أشخاص متحددين."
+            getString(R.string.ct2_no_people)
         } else {
             ex.blockedContacts.joinToString("\n") { "• $it" }
         }
         tvApps.text = if (ex.blockedPackages.isEmpty()) {
-            "مفيش تطبيقات متحددة."
+            getString(R.string.ct2_no_apps)
         } else {
             ex.blockedPackages.joinToString("\n") { pkg -> "• " + appLabel(pkg) }
         }
@@ -170,7 +170,7 @@ class ControlActivity : AppCompatActivity() {
         try {
             startActivity(intent)
         } catch (t: Throwable) {
-            tvServiceNote.text = "مش قادر أفتح إعدادات الإتاحة على الجهاز ده."
+            tvServiceNote.text = getString(R.string.ct2_cant_open_a11y)
         }
     }
 
@@ -200,7 +200,7 @@ class ControlActivity : AppCompatActivity() {
         }
         val value = number.ifBlank { name }
         if (value.isBlank()) {
-            tvContacts.text = "مش قادر أقرا جهة الاتصال دي."
+            tvContacts.text = getString(R.string.ct2_cant_read_contact)
             return
         }
         store.exclusions = store.exclusions.withContact(value, true)
@@ -220,23 +220,23 @@ class ControlActivity : AppCompatActivity() {
             emptyList()
         }
         if (apps.isEmpty()) {
-            tvApps.text = "مش قادر أقرا التطبيقات المثبتة."
+            tvApps.text = getString(R.string.ct2_cant_read_apps)
             return
         }
         val blocked = store.exclusions.blockedPackages
         val checked = BooleanArray(apps.size) { blocked.contains(apps[it].first) }
         val labels = apps.map { it.second }.toTypedArray()
         MaterialAlertDialogBuilder(this)
-            .setTitle("اختار التطبيقات اللي كينو ما يقدرش يستخدمها")
+            .setTitle(getString(R.string.ct2_pick_apps))
             .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
-            .setPositiveButton("تمام") { _, _ ->
+            .setPositiveButton(getString(R.string.ct2_ok)) { _, _ ->
                 var ex = store.exclusions
                 for (i in apps.indices) ex = ex.withPackage(apps[i].first, checked[i])
                 store.exclusions = ex
                 if (checked.any { it }) swApps.isChecked = true
                 renderLists()
             }
-            .setNegativeButton("إلغاء", null)
+            .setNegativeButton(getString(R.string.ct2_cancel), null)
             .show()
     }
 
