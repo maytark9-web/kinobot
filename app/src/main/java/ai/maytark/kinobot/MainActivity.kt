@@ -61,6 +61,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
     private var lastUnderstood: String = ""
 
     private var pendingPermission: CompletableDeferred<Boolean>? = null
+    private var pendingWakeStart = false
     private var appChoice: CompletableDeferred<Int>? = null
     private var liveScreenCont: CompletableDeferred<String>? = null
     private var micBlockedUntil: Long = 0L
@@ -542,21 +543,28 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
                 if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
                     PackageManager.PERMISSION_GRANTED
                 ) {
+                    // Ask, then start only when it is actually granted. Without this the
+                    // switch said «listening» while nothing was listening.
+                    pendingWakeStart = true
                     requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_PERM)
                     return@setOnCheckedChangeListener
                 }
-                val ok = WakeService.start(this)
-                if (!ok) {
-                    append("النظام: مش قادر أشغل السماع في الخلفية على الجهاز ده.")
-                    sw.isChecked = false
-                    settings.wakeEnabled = false
-                } else {
-                    append("السماع شغال. قول «كينو» وهو هيرد.")
-                }
+                startWakeNow(sw)
             } else {
                 WakeService.stop(this)
                 append("السماع في الخلفية وقف.")
             }
+        }
+    }
+
+    private fun startWakeNow(sw: MaterialSwitch?) {
+        val ok = WakeService.start(this)
+        if (!ok) {
+            append("النظام: مش قادر أشغل السماع في الخلفية على الجهاز ده.")
+            sw?.isChecked = false
+            settings.wakeEnabled = false
+        } else {
+            append("السماع شغال. قول «كينو» وهو هيرد.")
         }
     }
 
@@ -857,6 +865,15 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             val cont = pendingPermission
             pendingPermission = null
             cont?.complete(granted)
+            if (pendingWakeStart) {
+                pendingWakeStart = false
+                if (granted) {
+                    startWakeNow(null)
+                } else {
+                    settings.wakeEnabled = false
+                    append("مفيش إذن المايك، فكينو مش هيسمع الاسم.")
+                }
+            }
         }
     }
 

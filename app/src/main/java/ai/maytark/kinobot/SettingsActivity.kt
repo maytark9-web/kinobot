@@ -37,6 +37,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var swOnDevice: MaterialSwitch
     private lateinit var swAlwaysArabic: MaterialSwitch
     private lateinit var swWake: MaterialSwitch
+    private lateinit var swWakeChime: MaterialSwitch
     private lateinit var swPorcupine: MaterialSwitch
     private lateinit var swPauseScreenOff: MaterialSwitch
     private lateinit var btnTheme: MaterialButton
@@ -83,6 +84,7 @@ class SettingsActivity : AppCompatActivity() {
         swOnDevice = findViewById(R.id.swOnDevice)
         swAlwaysArabic = findViewById(R.id.swAlwaysArabic)
         swWake = findViewById(R.id.swWake)
+        swWakeChime = findViewById(R.id.swWakeChime)
         swPorcupine = findViewById(R.id.swPorcupine)
         swPauseScreenOff = findViewById(R.id.swPauseScreenOff)
         btnTheme = findViewById(R.id.btnTheme)
@@ -110,6 +112,7 @@ class SettingsActivity : AppCompatActivity() {
         swOnDevice.isChecked = settings.engine == "on_device"
         swAlwaysArabic.isChecked = settings.alwaysArabic
         swWake.isChecked = settings.wakeEnabled
+        swWakeChime.isChecked = settings.wakeChime
         swPorcupine.isChecked = settings.wakeEngine != "vosk"
         swPauseScreenOff.isChecked = settings.pauseOnScreenOff
         swOcrLive.isChecked = settings.ocrWhileLive
@@ -132,6 +135,22 @@ class SettingsActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(bar: SeekBar?) {}
             override fun onStopTrackingTouch(bar: SeekBar?) {}
         })
+
+        swWake.setOnCheckedChangeListener { _, checked ->
+            settings.wakeEnabled = checked
+            if (checked) {
+                if (androidx.core.content.ContextCompat.checkSelfPermission(
+                        this, android.Manifest.permission.RECORD_AUDIO
+                    ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) {
+                    requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQ_MIC_WAKE)
+                } else {
+                    startWake()
+                }
+            } else {
+                WakeService.stop(this)
+            }
+        }
 
         findViewById<MaterialButton>(R.id.btnTest).setOnClickListener { testConnection() }
         findViewById<MaterialButton>(R.id.btnSave).setOnClickListener {
@@ -169,6 +188,10 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    private companion object {
+        const val REQ_MIC_WAKE = 3301
+    }
+
     private fun applyTheme() {
         AppCompatDelegate.setDefaultNightMode(
             if (settings.lightTheme) AppCompatDelegate.MODE_NIGHT_NO
@@ -186,15 +209,45 @@ class SettingsActivity : AppCompatActivity() {
         tvSensitivity.text = "حساسية اسم كينو: $v% — $hint"
     }
 
+    private fun startWake() {
+        if (!WakeService.start(this)) {
+            settings.wakeEnabled = false
+            swWake.isChecked = false
+            tvWakeEngineInfo.text = "النظام مش راضي يشغل السماع في الخلفية على الجهاز ده."
+        } else {
+            refreshWakeInfo()
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_MIC_WAKE) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                startWake()
+            } else {
+                settings.wakeEnabled = false
+                swWake.isChecked = false
+                tvWakeEngineInfo.text = "مفيش إذن المايك، فكينو مش هيسمع الاسم."
+            }
+        }
+    }
+
     private fun refreshWakeInfo() {
-        val vosk = VoskEngine()
-        val voskOk = vosk.isAvailable(this)
-        val key = settings.porcupineKey
+        val voskOk = VoskEngine().isAvailable(this)
+        val porcOk = settings.porcupineKey.isNotBlank()
+        val deviceOk = DeviceWakeEngine().isAvailable(this)
+        val pick = WakeChoice.pick(settings.wakeEngine, porcOk, voskOk, deviceOk)
         tvWakeEngineInfo.text = buildString {
+            append(WakeChoice.describe(pick, settings.wakeEngine))
+            append("\n")
             append("Porcupine: ")
-            append(if (key.isBlank()) "مفيش AccessKey — هيشتغل Vosk بدلًا منه" else "جاهز")
+            append(if (porcOk) "مفتاح موجود" else "مفيش مفتاح")
             append(" • Vosk: ")
             append(if (voskOk) "الموديل متحمّل" else "الموديل مش متحمّل")
+            append(" • محرك التليفون: ")
+            append(if (deviceOk) "متاح" else "مش متاح")
         }
     }
 
@@ -221,6 +274,7 @@ class SettingsActivity : AppCompatActivity() {
         settings.engine = if (swOnDevice.isChecked) "on_device" else "cloud"
         settings.alwaysArabic = swAlwaysArabic.isChecked
         settings.wakeEnabled = swWake.isChecked
+        settings.wakeChime = swWakeChime.isChecked
         settings.wakeEngine = if (swPorcupine.isChecked) "porcupine" else "vosk"
         settings.pauseOnScreenOff = swPauseScreenOff.isChecked
         settings.wakeSensitivity = seekSensitivity.progress / 100f

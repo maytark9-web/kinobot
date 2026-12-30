@@ -1,6 +1,8 @@
 package ai.maytark.kinobot
 
 import android.Manifest
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -40,6 +42,7 @@ class WakeService : Service() {
     private var busy = false
     private var paused = false
     private var commandJob: Job? = null
+    private var followUpUntil = 0L
 
     private val screenReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -123,20 +126,27 @@ class WakeService : Service() {
             return
         }
         val s = Settings.get(this)
-        val chosen: WakeEngine = if (s.wakeEngine == "vosk") VoskEngine() else PorcupineEngine()
-        val fallback = if (chosen is PorcupineEngine) VoskEngine() else PorcupineEngine()
-
-        if (!chosen.isAvailable(this)) {
-            if (fallback.isAvailable(this)) {
-                engine = fallback
-                engine?.start(this, s, ::onWake, ::onEngineError)
-            } else {
-                notifyProblem("مفيش محرك اسم شغال. افتح الإعدادات ونزّل الموديل أو حط AccessKey.")
-            }
+        val porcupine = PorcupineEngine()
+        val vosk = VoskEngine()
+        val device = DeviceWakeEngine()
+        val pick = WakeChoice.pick(
+            s.wakeEngine,
+            porcupine.isAvailable(this),
+            vosk.isAvailable(this),
+            device.isAvailable(this)
+        )
+        val chosen: WakeEngine? = when (pick) {
+            WakeChoice.PORCUPINE -> porcupine
+            WakeChoice.VOSK -> vosk
+            WakeChoice.DEVICE -> device
+            else -> null
+        }
+        if (chosen == null) {
+            notifyProblem("مفيش محرك اسم شغال على الجهاز ده، فكينو مش بيسمع.")
             return
         }
         engine = chosen
-        engine?.start(this, s, ::onWake, ::onEngineError)
+        chosen.start(this, s, ::onWake, ::onEngineError)
     }
 
     private fun onEngineError(message: String) {
@@ -148,9 +158,41 @@ class WakeService : Service() {
         busy = true
         engine?.stop()
         engine = null
+        followUpUntil = 0L
 
-        // No chime, no speech: silence until the wake word, then listen quietly.
+        // One short, quiet tone so he knows it heard the name; nothing else until he speaks.
+        if (Settings.get(this).wakeChime) chime()
+        updateNotification(getString(R.string.wake_state_command))
         listenForCommand(confidence)
+    }
+
+    /** A very short tone. Failure to play it is not worth a message. */
+    private fun chime() {
+        try {
+            val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 35)
+            tone.startTone(ToneGenerator.TONE_PROP_ACK, 120)
+            scope.launch {
+                delay(400)
+                try {
+                    tone.release()
+                } catch (_: Throwable) {
+                }
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    /**
+     * After a turn, keep listening for a follow-up for three minutes of silence. When that
+     * runs out, the mic goes back to waiting for the name only.
+     */
+    private fun afterTurn() {
+        v_cancel()
+        if (followUpUntil > System.currentTimeMillis()) {
+            listenForCommand(1f)
+        } else {
+            sleep()
+        }
     }
 
     private fun listenForCommand(confidence: Float) {
@@ -178,8 +220,7 @@ class WakeService : Service() {
             // without a sound.
             delay(4500)
             if (busy && voice?.isListening() == true) {
-                v_cancel()
-                sleep()
+                afterTurn()
             }
         }
     }
@@ -200,6 +241,7 @@ class WakeService : Service() {
             sleep()
             return
         }
+        followUpUntil = System.currentTimeMillis() + FOLLOW_UP_MS
         val parsed = LocalIntents.parse(cleaned, AliasRuleStore(this).all())
         if (parsed is LocalResult.Say) {
             history(cleaned, parsed.text, emptyList())
@@ -236,7 +278,7 @@ class WakeService : Service() {
         val cooldown = Settings.get(this).micCooldownMs.toLong()
         scope.launch {
             delay(cooldown)
-            sleep()
+            afterTurn()
         }
     }
 
@@ -261,7 +303,9 @@ class WakeService : Service() {
     private fun sleep() {
         v_cancel()
         busy = false
+        followUpUntil = 0L
         if (running && !paused) {
+            updateNotification(getString(R.string.wake_state_waiting))
             scope.launch {
                 delay(600)
                 startEngine()
@@ -295,6 +339,36 @@ class WakeService : Service() {
         }
         paused = false
         startEngine()
+    }
+
+    /** The persistent notification must say which state the mic is really in. */
+    private fun updateNotification(text: String) {
+        if (!running) return
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val open = PendingIntent.getActivity(
+            this,
+            1,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val stop = PendingIntent.getService(
+            this,
+            2,
+            Intent(this, WakeService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        nm.notify(
+            NOTIF_ID,
+            NotificationCompat.Builder(this, CHANNEL)
+                .setContentTitle(getString(R.string.wake_notification_title))
+                .setContentText(text)
+                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .setOngoing(true)
+                .setContentIntent(open)
+                .addAction(0, "قفل السماع", stop)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .build()
+        )
     }
 
     private fun notifyProblem(message: String) {
@@ -382,6 +456,7 @@ class WakeService : Service() {
         const val CHANNEL = "kino_wake"
         const val CHANNEL_GATE = "kino_gate"
         const val NOTIF_ID = 4100
+        const val FOLLOW_UP_MS = 3 * 60 * 1000L
 
         @Volatile
         var running = false

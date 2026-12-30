@@ -102,6 +102,13 @@ class Settings private constructor(context: Context) {
             prefs.edit().putBoolean(K_PAUSE_SCREEN, value).apply()
         }
 
+    /** A short tone when the name is heard, so he knows the mic opened. */
+    var wakeChime: Boolean
+        get() = prefs.getBoolean(K_WAKE_CHIME, true)
+        set(value) {
+            prefs.edit().putBoolean(K_WAKE_CHIME, value).apply()
+        }
+
     var batteryFloor: Int
         get() = prefs.getInt(K_BATT_FLOOR, 15)
         set(value) {
@@ -221,6 +228,7 @@ class Settings private constructor(context: Context) {
         private const val K_PAUSE_SCREEN = "pause_screen"
         private const val K_ALWAYS_AR = "always_ar"
         private const val K_BATT_FLOOR = "batt_floor"
+        private const val K_WAKE_CHIME = "wake_chime"
         private const val K_LIGHT = "light_theme"
         private const val K_MIC_COOLDOWN = "mic_cooldown"
         private const val K_OCR_LIVE = "ocr_live"

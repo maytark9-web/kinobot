@@ -286,6 +286,14 @@
                     android:layout_height="wrap_content"
                     android:text="أحسن في الزحمة وأقل بطارية، ومحتاج AccessKey. لو مقفول بيشتغل Vosk." />
 
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/swWakeChime"
+                    style="@style/KinoSwitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="نغمة قصيرة لما يسمع الاسم" />
+
                 <EditText
                     android:id="@+id/edPorcupineKey"
                     style="@style/KinoField"
