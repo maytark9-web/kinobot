@@ -293,37 +293,52 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         steps = ArrayList()
         refreshBadge()
 
-        lifecycleScope.launch {
-            val online = Device.isOnline(this@MainActivity)
-            var working = trimmed
-            replyLang = "ar"
-            if (!online || settings.offlineMode == "local_only") {
-                val lang = translator.identify(trimmed)
-                if (!translator.isArabic(lang)) {
-                    val ar = translator.toArabic(trimmed, lang)
-                    if (ar == null) {
-                        val msg = "مش قادر أترجم الأمر ده من غير نت. ممكن تعيده تاني؟"
-                        append("كينو: $msg")
-                        say(msg)
-                        setStatus("جاهز")
-                        return@launch
-                    }
-                    working = ar
-                    replyLang = lang
-                    append("(اتترجم: $ar)")
+        // Ten commands at once are carried out one after another, never in parallel.
+        val commands = CommandQueue.split(trimmed)
+        if (commands.size > 1) {
+            lifecycleScope.launch {
+                setStatus("بنفذ ${commands.size} أوامر…")
+                val result = CommandQueue.run(commands) { cmd -> executeOne(cmd) }
+                append("كينو: ${result.summary}")
+                say(result.summary)
+                setStatus("جاهز")
+            }
+            return
+        }
+        lifecycleScope.launch { executeOne(trimmed) }
+    }
+
+    /** One command all the way through: translate when offline, local first, model when allowed. */
+    private suspend fun executeOne(text: String): Boolean {
+        val online = Device.isOnline(this@MainActivity)
+        var working = text
+        replyLang = "ar"
+        if (!online || settings.offlineMode == "local_only") {
+            val lang = translator.identify(text)
+            if (!translator.isArabic(lang)) {
+                val ar = translator.toArabic(text, lang)
+                if (ar == null) {
+                    val msg = "مش قادر أترجم الأمر ده من غير نت. ممكن تعيده تاني؟"
+                    append("كينو: $msg")
+                    say(msg)
+                    setStatus("جاهز")
+                    return false
                 }
+                working = ar
+                replyLang = lang
+                append("(اتترجم: $ar)")
             }
-            val local = LocalIntents.parse(working, aliasStore.all())
-            when {
-                settings.offlineMode == "local_only" -> runLocal(local, working, online)
-                local !is LocalResult.Unknown -> runLocal(local, working, online)
-                online && settings.hasKey -> runCloud(working)
-                else -> runLocal(local, working, online)
-            }
+        }
+        val local = LocalIntents.parse(working, aliasStore.all())
+        return when {
+            settings.offlineMode == "local_only" -> runLocal(local, working, online)
+            local !is LocalResult.Unknown -> runLocal(local, working, online)
+            online && settings.hasKey -> runCloud(working)
+            else -> runLocal(local, working, online)
         }
     }
 
-    private fun runLocal(result: LocalResult, raw: String, online: Boolean) {
+    private suspend fun runLocal(result: LocalResult, raw: String, online: Boolean): Boolean {
         when (result) {
             is LocalResult.Say -> {
                 append("كينو: ${result.text}")
@@ -331,27 +346,27 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
                 say(result.text)
                 historyStore.add(HistoryStore.Entry(System.currentTimeMillis(), raw, result.text, emptyList()))
                 setStatus("جاهز")
+                return true
             }
             is LocalResult.Act -> {
                 setStatus("بنفذ…")
                 StepBus.add(StepBus.Kind.TOOL, ToolSpecs.byName(result.tool)?.arabic ?: result.tool)
-                lifecycleScope.launch {
-                    val res = runner.execute(result.tool, result.args)
-                    StepBus.add(
-                        if (res.ok) StepBus.Kind.RESULT else StepBus.Kind.ERROR,
-                        res.spoken.take(60)
-                    )
-                    StepBus.finish()
-                    steps.add("${result.tool} ${result.args}")
-                    append((if (res.ok) "✓ " else "✗ ") + res.text)
-                    say(res.spoken)
-                    historyStore.add(
+                val res = runner.execute(result.tool, result.args)
+                StepBus.add(
+                    if (res.ok) StepBus.Kind.RESULT else StepBus.Kind.ERROR,
+                    res.spoken.take(60)
+                )
+                StepBus.finish()
+                steps.add("${result.tool} ${result.args}")
+                append((if (res.ok) "✓ " else "✗ ") + res.text)
+                say(res.spoken)
+                historyStore.add(
                     HistoryStore.Entry(
                         System.currentTimeMillis(), raw, res.spoken, steps.toList(), res.outcome
                     )
                 )
-                    setStatus("جاهز")
-                }
+                setStatus("جاهز")
+                return res.ok
             }
             LocalResult.Unknown -> {
                 if (settings.offlineMode == "local_only") {
@@ -359,10 +374,11 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
                 } else if (!settings.hasKey) {
                     needsInternet(raw, "مفيش مفتاح موديل في الإعدادات، والأمر ده مش من الأوامر المحلية.")
                 } else if (online) {
-                    runCloud(raw)
+                    return runCloud(raw)
                 } else {
                     needsInternet(raw, "مفيش نت، والأمر ده مش من الأوامر المحلية.")
                 }
+                return false
             }
         }
     }
@@ -376,65 +392,65 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         refreshPending()
     }
 
-    private fun runCloud(text: String) {
+    private suspend fun runCloud(text: String): Boolean {
         setStatus("بفكر…")
-        lifecycleScope.launch {
-            try {
-                val reply = loop.run(text) { event ->
-                    when (event) {
-                        is AgentEvent.ToolStarted -> {
-                            val arabic = ToolSpecs.byName(event.name)?.arabic ?: event.name
-                            setStatus("بنفذ: $arabic")
-                            append("⚙ $arabic ${event.args}")
-                            steps.add("${event.name} ${event.args}")
-                            StepBus.add(StepBus.Kind.TOOL, arabic)
-                        }
-                        is AgentEvent.ToolFinished -> {
-                            append((if (event.result.ok) "✓ " else "✗ ") + event.result.text)
-                            StepBus.add(
-                                if (event.result.ok) StepBus.Kind.RESULT else StepBus.Kind.ERROR,
-                                event.result.spoken.take(60)
-                            )
-                        }
-                        is AgentEvent.AssistantSaid -> {
-                        }
-                        is AgentEvent.StepLimitReached -> {
-                            append("النظام: وقفت بعد ${event.steps} خطوات.")
-                        }
+        return try {
+            val reply = loop.run(text) { event ->
+                when (event) {
+                    is AgentEvent.ToolStarted -> {
+                        val arabic = ToolSpecs.byName(event.name)?.arabic ?: event.name
+                        setStatus("بنفذ: $arabic")
+                        append("⚙ $arabic ${event.args}")
+                        steps.add("${event.name} ${event.args}")
+                        StepBus.add(StepBus.Kind.TOOL, arabic)
+                    }
+                    is AgentEvent.ToolFinished -> {
+                        append((if (event.result.ok) "✓ " else "✗ ") + event.result.text)
+                        StepBus.add(
+                            if (event.result.ok) StepBus.Kind.RESULT else StepBus.Kind.ERROR,
+                            event.result.spoken.take(60)
+                        )
+                    }
+                    is AgentEvent.AssistantSaid -> {
+                    }
+                    is AgentEvent.StepLimitReached -> {
+                        append("النظام: وقفت بعد ${event.steps} خطوات.")
                     }
                 }
-                var shown = reply
-                if (settings.alwaysArabic && replyLang.startsWith("ar")) {
-                    val lang = translator.identify(reply)
-                    if (!translator.isArabic(lang)) {
-                        val ar = translator.toArabic(reply, lang)
-                        if (ar != null) shown = ar
-                    }
-                }
-                append("كينو: $shown")
-                lastUnderstood = shown
-                say(shown)
-                val outcome = if (steps.any { it.startsWith("✗") || it.contains("failed") }) {
-                    HistoryStore.OUTCOME_FAILED
-                } else {
-                    HistoryStore.OUTCOME_OK
-                }
-                historyStore.add(
-                    HistoryStore.Entry(System.currentTimeMillis(), text, reply, steps.toList(), outcome)
-                )
-            } catch (e: BrainException) {
-                val msg = e.message ?: "الموديل مش متاح"
-                append("كينو: $msg")
-                say(msg)
-            } catch (e: Exception) {
-                val msg = "مش قادر أوصل للموديل: ${e.message}"
-                append("كينو: $msg")
-                say("مش قادر أوصل للموديل. بص على الإعدادات.")
-                pendingStore.add(text)
-                refreshPending()
-            } finally {
-                setStatus("جاهز")
             }
+            var shown = reply
+            if (settings.alwaysArabic && replyLang.startsWith("ar")) {
+                val lang = translator.identify(reply)
+                if (!translator.isArabic(lang)) {
+                    val ar = translator.toArabic(reply, lang)
+                    if (ar != null) shown = ar
+                }
+            }
+            append("كينو: $shown")
+            lastUnderstood = shown
+            say(shown)
+            val outcome = if (steps.any { it.startsWith("✗") || it.contains("failed") }) {
+                HistoryStore.OUTCOME_FAILED
+            } else {
+                HistoryStore.OUTCOME_OK
+            }
+            historyStore.add(
+                HistoryStore.Entry(System.currentTimeMillis(), text, reply, steps.toList(), outcome)
+            )
+            outcome == HistoryStore.OUTCOME_OK
+        } catch (e: BrainException) {
+            val msg = e.message ?: "الموديل مش متاح"
+            append("كينو: $msg")
+            say(msg)
+            false
+        } catch (e: Exception) {
+            append("كينو: مش قادر أوصل للموديل دلوقتي.")
+            say("مش قادر أوصل للموديل دلوقتي.")
+            pendingStore.add(text)
+            refreshPending()
+            false
+        } finally {
+            setStatus("جاهز")
         }
     }
 
