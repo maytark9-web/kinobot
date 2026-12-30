@@ -52,7 +52,8 @@ object ChatBubbles {
         if (text.isBlank()) return
         val tv = TextView(context)
         tv.text = text
-        tv.setTextColor(ContextCompat.getColor(context, if (user) R.color.white else R.color.text_primary))
+        // Fixed colours, not theme ones: the bubble keeps its own background in both themes.
+        tv.setTextColor(ContextCompat.getColor(context, if (user) R.color.kb_user_text else R.color.kb_bot_text))
         tv.textSize = 14f
         tv.setLineSpacing(0f, 1.12f)
         tv.setPadding(dp(context, 14), dp(context, 10), dp(context, 14), dp(context, 10))

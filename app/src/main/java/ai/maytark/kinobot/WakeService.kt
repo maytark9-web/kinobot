@@ -43,6 +43,8 @@ class WakeService : Service() {
     private var paused = false
     private var commandJob: Job? = null
     private var followUpUntil = 0L
+    private var lastHeard = ""
+    private var silentSince = 0L
 
     private val screenReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -226,7 +228,10 @@ class WakeService : Service() {
         val v = VoiceInput(
             applicationContext,
             onReady = {},
-            onPartial = {},
+            onPartial = { partial ->
+                lastHeard = partial
+                silentSince = System.currentTimeMillis()
+            },
             onFinal = { text ->
                 v_cancel()
                 handleCommand(text)
@@ -242,9 +247,14 @@ class WakeService : Service() {
 
         commandJob?.cancel()
         commandJob = scope.launch {
-            // If nothing is said within about four seconds of detection, go back to sleep
-            // without a sound.
-            delay(4500)
+            // One long session. The timer only fires after real silence: every partial result
+            // and every ready callback pushes it back, so a sentence in progress is never cut.
+            var waited = 0L
+            while (busy && waited < SILENCE_LIMIT_MS) {
+                delay(500)
+                waited += 500
+                if (voice?.isListening() != true) break
+            }
             if (busy && voice?.isListening() == true) {
                 afterTurn()
             }
@@ -484,6 +494,8 @@ class WakeService : Service() {
         const val CHANNEL_GATE = "kino_gate"
         const val NOTIF_ID = 4100
         const val FOLLOW_UP_MS = 3 * 60 * 1000L
+        /** How long a continuous session waits with nothing heard before it hands back. */
+        const val SILENCE_LIMIT_MS = 9000L
 
         @Volatile
         var running = false

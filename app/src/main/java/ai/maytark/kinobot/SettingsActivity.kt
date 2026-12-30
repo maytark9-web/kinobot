@@ -262,6 +262,19 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun save() {
+        val typedKey = edApiKey.text.toString().trim()
+        if (typedKey.isNotBlank()) {
+            // One field is enough: the key's shape picks the endpoint and the model.
+            val provider = KeyShape.detect(typedKey)
+            if (settings.baseUrl.isBlank() || settings.baseUrl == Settings.DEFAULT_BASE_URL ||
+                settings.baseUrl == KeyShape.OPENAI.baseUrl || settings.baseUrl == KeyShape.GEMINI.baseUrl
+            ) {
+                settings.baseUrl = provider.baseUrl
+                settings.model = provider.model
+                edBaseUrl.setText(provider.baseUrl)
+                edModel.setText(provider.model)
+            }
+        }
         settings.baseUrl = edBaseUrl.text.toString()
         settings.apiKey = edApiKey.text.toString()
         settings.model = edModel.text.toString()

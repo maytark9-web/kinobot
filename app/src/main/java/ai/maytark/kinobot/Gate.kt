@@ -1,5 +1,6 @@
 package ai.maytark.kinobot
 
+import android.content.Context
 import org.json.JSONObject
 
 /**
@@ -29,20 +30,25 @@ object Gate {
      * top of showing the exact recipient, number, amount and message, so a line read off the
      * screen cannot quietly swap who is being messaged or how much is being paid.
      */
-    fun build(tool: String, a: JSONObject, screenSourced: Boolean = false): GateRequest? {
-        val base = baseRequest(tool, a) ?: return null
+    fun build(
+        context: Context,
+        tool: String,
+        a: JSONObject,
+        screenSourced: Boolean = false
+    ): GateRequest? {
+        val base = baseRequest(context, tool, a) ?: return null
         if (!screenSourced) return base
         val lines = ArrayList(base.lines)
-        lines.add("مصدر البيانات: نص اتقرا من الشاشة — راجع الاسم والرقم والمبلغ بنفسك")
+        lines.add(context.getString(R.string.gt2_screen_source))
         return GateRequest(
             base.tool,
             base.title,
             lines,
-            base.speech + " البيانات دي جت من الشاشة، راجعها."
+            base.speech + " " + context.getString(R.string.gt2_from_screen_tail)
         )
     }
 
-    private fun baseRequest(tool: String, a: JSONObject): GateRequest? {
+    private fun baseRequest(context: Context, tool: String, a: JSONObject): GateRequest? {
         return when (tool) {
             "send_sms" -> {
                 val to = a.optString("display").ifBlank { a.optString("number") }
@@ -50,9 +56,9 @@ object Gate {
                 if (to.isBlank() || msg.isBlank()) return null
                 GateRequest(
                     tool,
-                    "هبعت رسالة SMS",
-                    listOf("لـ: $to", "النص: «$msg»"),
-                    "عايز أبعت رسالة لـ $to. النص: $msg. موافقة؟"
+                    context.getString(R.string.gt2_sms_title),
+                    listOf(context.getString(R.string.gt2_to_line, to), context.getString(R.string.gt2_text_line, msg)),
+                    context.getString(R.string.gt2_sms_speech, to, msg)
                 )
             }
             "place_call" -> {
@@ -60,9 +66,9 @@ object Gate {
                 if (to.isBlank()) return null
                 GateRequest(
                     tool,
-                    "هعمل مكالمة",
-                    listOf("هتصل بـ: $to"),
-                    "عايز أتصل بـ $to. موافقة؟"
+                    context.getString(R.string.gt2_call_title),
+                    listOf(context.getString(R.string.gt2_call_to, to)),
+                    context.getString(R.string.gt2_call_speech, to)
                 )
             }
             "send_whatsapp" -> {
@@ -71,9 +77,9 @@ object Gate {
                 if (to.isBlank() || msg.isBlank()) return null
                 GateRequest(
                     tool,
-                    "هبعت رسالة واتساب",
-                    listOf("لـ: $to", "النص: «$msg»", "هفتح الشات والرسالة جاهزة، وأنت اللي تدوس إرسال"),
-                    "عايز أفتح واتساب لـ $to برسالة: $msg. موافقة؟"
+                    context.getString(R.string.gt2_whatsapp_title),
+                    listOf(context.getString(R.string.gt2_to_line, to), context.getString(R.string.gt2_text_line, msg), context.getString(R.string.gt2_chat_ready)),
+                    context.getString(R.string.gt2_whatsapp_speech, to, msg)
                 )
             }
             "set_alarm" -> {
@@ -82,9 +88,9 @@ object Gate {
                 }
                 GateRequest(
                     tool,
-                    "هظبط منبه",
-                    listOf("الوقت: $whenText", "بيرن من التطبيق نفسه، مش بفتح تطبيق الساعة"),
-                    "هظبط منبه على $whenText. موافقة؟"
+                    context.getString(R.string.gt2_alarm_title),
+                    listOf(context.getString(R.string.gt2_time_line, whenText), context.getString(R.string.gt2_rings_not_clock)),
+                    context.getString(R.string.gt2_alarm_speech, whenText)
                 )
             }
             "set_timer" -> {
@@ -93,83 +99,83 @@ object Gate {
                 }
                 GateRequest(
                     tool,
-                    "هبدأ مؤقت",
-                    listOf("المدة: $whenText", "بيرن من التطبيق نفسه"),
-                    "هبدأ مؤقت $whenText. موافقة؟"
+                    context.getString(R.string.gt2_timer_title),
+                    listOf(context.getString(R.string.gt2_duration_line, whenText), context.getString(R.string.gt2_rings_own_app)),
+                    context.getString(R.string.gt2_timer_speech, whenText)
                 )
             }
             "take_photo" -> GateRequest(
                 tool,
-                "هفتح الكاميرا وأصور",
-                listOf("الصورة هتتحفظ في ملفات التطبيق"),
-                "عايز أفتح الكاميرا وأصور. موافقة؟"
+                context.getString(R.string.gt2_camera_title),
+                listOf(context.getString(R.string.gt2_photo_saved)),
+                context.getString(R.string.gt2_camera_speech)
             )
             "read_contacts" -> {
                 val q = a.optString("query")
                 GateRequest(
                     tool,
-                    "هقرأ جهات الاتصال",
-                    listOf(if (q.isBlank()) "كل الأسماء" else "هبحث عن: $q"),
-                    "عايز أقرأ جهات الاتصال. موافقة؟"
+                    context.getString(R.string.gt2_contacts_title),
+                    listOf(if (q.isBlank()) context.getString(R.string.gt2_all_names) else context.getString(R.string.gt2_search_speech, q)),
+                    context.getString(R.string.gt2_contacts_speech)
                 )
             }
             "set_system_setting" -> {
                 val setting = a.optString("setting")
                 val on = a.optBoolean("enabled", true)
                 val name = when (setting) {
-                    "wifi" -> "الواي فاي"
-                    "bluetooth" -> "البلوتوث"
-                    "dnd" -> "وضع عدم الإزعاج"
+                    "wifi" -> context.getString(R.string.gt2_wifi)
+                    "bluetooth" -> context.getString(R.string.gt2_bluetooth)
+                    "dnd" -> context.getString(R.string.gt2_dnd)
                     else -> setting
                 }
                 GateRequest(
                     tool,
-                    "هغير إعداد في النظام",
-                    listOf("هشغل $name" + if (on) "" else " (هقفله)"),
-                    "عايز أغير $name. موافقة؟"
+                    context.getString(R.string.gt2_system_title),
+                    listOf(context.getString(R.string.gt2_toggle_title, name) + if (on) "" else context.getString(R.string.gt2_paren_close)),
+                    context.getString(R.string.gt2_change_speech, name)
                 )
             }
             "read_screen" -> GateRequest(
                 tool,
-                "هقرأ اللي على الشاشة",
+                context.getString(R.string.gt2_read_screen_title),
                 listOf(
-                    "هقرأ النص الظاهر على الشاشة دلوقتي",
-                    "النص هو اللي هيتبعت للموديل، مش صورة",
-                    "اللقطات نفسها بتفضل على التليفون"
+                    context.getString(R.string.gt2_read_now),
+                    context.getString(R.string.gt2_text_not_photo),
+                    context.getString(R.string.gt2_shots_stay)
                 ),
-                "عايز أقرا اللي على الشاشة. موافقة؟"
+                context.getString(R.string.gt2_read_screen_speech)
             )
             "share_screen_frame" -> {
-                val q = a.optString("question").ifBlank { "إيه اللي في اللقطة دي؟" }
+                val q = a.optString("question").ifBlank { context.getString(R.string.gt2_what_in_shot) }
                 GateRequest(
                     tool,
-                    "هبعت لقطة شاشة للموديل",
+                    context.getString(R.string.gt2_shot_title),
                     listOf(
-                        "دي أول مرة الصورة نفسها تسيب التليفون",
-                        "اللقطة الحالية بكل اللي فيها",
-                        "السؤال: «$q»"
+                        context.getString(R.string.gt2_first_time_leaves),
+                        context.getString(R.string.gt2_whole_shot),
+                        context.getString(R.string.gt2_question_line, q)
                     ),
-                    "عايز أبعت لقطة من الشاشة للموديل. موافقة؟"
+                    context.getString(R.string.gt2_shot_speech)
                 )
             }
             "read_screen_tree" -> GateRequest(
                 tool,
-                "هقرا شجرة الشاشة",
+                context.getString(R.string.gt2_read_tree_title),
                 listOf(
-                    "هقرا النص والأزرار والخانات الظاهرة على الشاشة دلوقتي",
-                    "ده بيستخدم خدمة الإتاحة، مش صورة",
-                    "الحاجات اللي قفلتها في «تحكم كامل» مش هتتنفذ"
+                    context.getString(R.string.gt2_read_elements),
+                    context.getString(R.string.gt2_uses_a11y),
+                    context.getString(R.string.gt2_excluded_note)
                 ),
-                "عايز أقرا شجرة الشاشة. موافقة؟"
+                context.getString(R.string.gt2_read_tree_speech)
             )
             "tap_on_screen" -> {
                 val target = a.optString("text")
                 if (target.isBlank()) return null
                 GateRequest(
                     tool,
-                    "هدوس على حاجة في الشاشة",
-                    listOf("الهدف: «$target»", "بعد المرور على قايمة اللي قفلتيه"),
-                    "عايز أدوس على $target. موافقة؟"
+                    context.getString(R.string.gt2_tap_title),
+                    listOf(context.getString(R.string.gt2_goal_line, target), context.getString(R.string.gt2_after_exclusions)),
+                    context.getString(R.string.gt2_tap_speech, target)
                 )
             }
             "type_on_screen" -> {
@@ -177,21 +183,21 @@ object Gate {
                 if (body.isBlank()) return null
                 GateRequest(
                     tool,
-                    "هكتب في خانة على الشاشة",
-                    listOf("النص: «$body»", "بعد المرور على قايمة اللي قفلتيه"),
-                    "عايز أكتب: $body. موافقة؟"
+                    context.getString(R.string.gt2_type_title),
+                    listOf(context.getString(R.string.gt2_text_line, body), context.getString(R.string.gt2_after_exclusions)),
+                    context.getString(R.string.gt2_type_speech, body)
                 )
             }
             "open_payment_page" -> {
                 val url = a.optString("url")
                 if (url.isBlank()) return null
-                val what = a.optString("description").ifBlank { "مش متحدد" }
-                val amount = a.optString("amount").ifBlank { "مش متحدد" }
+                val what = a.optString("description").ifBlank { context.getString(R.string.gt2_not_set) }
+                val amount = a.optString("amount").ifBlank { context.getString(R.string.gt2_not_set) }
                 GateRequest(
                     tool,
-                    "هفتح صفحة دفع",
-                    listOf("المبلغ: $amount", "الحاجة: $what", "اللينك: $url"),
-                    "عايز أفتح صفحة دفع بمبلغ $amount لـ $what. موافقة؟"
+                    context.getString(R.string.gt2_pay_title),
+                    listOf(context.getString(R.string.gt2_amount_line, amount), context.getString(R.string.gt2_what_line, what), context.getString(R.string.gt2_link_line, url)),
+                    context.getString(R.string.gt2_pay_speech, amount, what)
                 )
             }
             else -> null

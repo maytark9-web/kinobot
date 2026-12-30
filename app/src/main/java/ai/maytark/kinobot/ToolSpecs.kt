@@ -14,7 +14,9 @@ object ToolSpecs {
         val description: String,
         val schema: JSONObject,
         val sensitive: Boolean,
-        val arabic: String
+        val arabic: String,
+        /** Runs through the accessibility service, so full control has to be on. */
+        val needsControl: Boolean = false
     )
 
     private fun p(type: String, desc: String): JSONObject =
@@ -34,8 +36,9 @@ object ToolSpecs {
         description: String,
         arabic: String,
         sensitive: Boolean,
-        schema: JSONObject
-    ): Spec = Spec(name, description, schema, sensitive, arabic)
+        schema: JSONObject,
+        needsControl: Boolean = false
+    ): Spec = Spec(name, description, schema, sensitive, arabic, needsControl)
 
     val ALL: List<Spec> = listOf(
         spec(
@@ -44,6 +47,13 @@ object ToolSpecs {
             "أفتح تطبيق",
             false,
             schema(listOf("name"), "name" to p("string", "App name as the user said it"))
+        ),
+        spec(
+            "open_whatsapp_chat",
+            "Open a WhatsApp chat with a contact by name. Local: uses the phone contacts and the WhatsApp deep link.",
+            "أفتح محادثة واتساب",
+            false,
+            schema(listOf("name"), "name" to p("string", "Contact name as the user said it"))
         ),
         spec(
             "open_url",

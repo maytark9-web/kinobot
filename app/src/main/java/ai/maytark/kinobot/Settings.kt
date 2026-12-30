@@ -124,7 +124,7 @@ class Settings private constructor(context: Context) {
 
     /** Light theme instead of the default dark one. */
     var lightTheme: Boolean
-        get() = prefs.getBoolean(K_LIGHT, false)
+        get() = prefs.getBoolean(K_LIGHT, true)
         set(value) {
             prefs.edit().putBoolean(K_LIGHT, value).apply()
         }

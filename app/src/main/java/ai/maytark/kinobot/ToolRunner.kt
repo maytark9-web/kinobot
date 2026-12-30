@@ -52,13 +52,15 @@ class ToolRunner(
 
     suspend fun execute(name: String, argsIn: JSONObject, alreadyConfirmed: Boolean = false): ToolResult {
         val spec = ToolSpecs.byName(name)
-            ?: return ToolResult(false, "أداة غير معروفة: $name", "مش عارف أعمل كده")
+            ?: return ToolResult(false, context.getString(R.string.tr_004, name), context.getString(R.string.tr_088))
 
-        val args = if (name == "place_call" || name == "send_sms" || name == "send_whatsapp") {
+        val args = if (name == "place_call" || name == "send_sms" || name == "send_whatsapp" ||
+            name == "open_whatsapp_chat"
+        ) {
             val resolved = resolveTarget(argsIn)
             if (resolved == null) {
                 val who = argsIn.optString("name").ifBlank { argsIn.optString("number") }
-                return ToolResult(false, "مش لاقي رقم لـ $who", "مش لاقي رقم لـ $who")
+                return ToolResult(false, context.getString(R.string.tr_099, who), context.getString(R.string.tr_099, who))
             }
             resolved
         } else {
@@ -66,14 +68,14 @@ class ToolRunner(
         }
 
         if (spec.sensitive && !alreadyConfirmed) {
-            val gate = Gate.build(name, args, screenSourced = screenSourced && name != "read_screen")
-                ?: return ToolResult(false, "بيانات ناقصة لـ $name", "محتاج بيانات ناقصة")
-            host.progress("مستني إذنك: ${gate.title}")
+            val gate = Gate.build(context, name, args, screenSourced = screenSourced && name != "read_screen")
+                ?: return ToolResult(false, context.getString(R.string.tr_044, name), context.getString(R.string.tr_084))
+            host.progress(context.getString(R.string.tr_087, gate))
             if (!host.askPermission(gate)) {
                 return ToolResult(
                     false,
-                    "المستخدم رفض العملية ($name) وطلب إنك متعملهاش. متحاولش تاني.",
-                    "تمام، لغيت.",
+                    context.getString(R.string.tr_036, name),
+                    context.getString(R.string.tr_048),
                     HistoryStore.OUTCOME_REFUSED
                 )
             }
@@ -87,8 +89,8 @@ class ToolRunner(
             // One Arabic sentence, never a raw exception.
             ToolResult(
                 false,
-                "مش قادر أنفذ «$name» على التلفون ده. جرّب تاني.",
-                "مش قادر أنفذها على التلفون ده"
+                context.getString(R.string.tr_097, name),
+                context.getString(R.string.tr_098)
             )
         }
     }
@@ -128,13 +130,30 @@ class ToolRunner(
         return null
     }
 
+    /** With full control on, tap the send button in the app that just opened. */
+    private suspend fun tapSendIfPossible(): Boolean {
+        return try {
+            if (!KinoAccessibilityService.connected) return false
+            val service = KinoAccessibilityService.instance ?: return false
+            kotlinx.coroutines.delay(2500)
+            val engine = ControlEngine(
+                service,
+                { ControlStore(context).exclusions },
+                { ControlStore(context).active(context) }
+            )
+            engine.tapText("إرسال").ok || engine.tapText("Send").ok
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
     private fun launch(intent: Intent, label: String): ToolResult {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
             context.startActivity(intent)
-            ToolResult(true, "تم فتح $label", "فتحت $label")
+            ToolResult(true, context.getString(R.string.tr_047, label), context.getString(R.string.tr_063, label))
         } catch (t: Throwable) {
-            ToolResult(false, "مش قادر أفتح $label: ${t.message}", "مش قادر أفتح $label")
+            ToolResult(false, context.getString(R.string.tr_096, label, t), context.getString(R.string.tr_095, label))
         }
     }
 
@@ -143,7 +162,7 @@ class ToolRunner(
             return try {
                 handler(a)
             } catch (t: Throwable) {
-                ToolResult(false, "الأداة وقعت: ${t.message}", "حصلت مشكلة في الأداة")
+                ToolResult(false, context.getString(R.string.tr_020, t), context.getString(R.string.tr_049))
             }
         }
 
@@ -159,11 +178,11 @@ class ToolRunner(
                             val chosen = match.options[pick]
                             launch(chosen.second, chosen.first)
                         } else {
-                            ToolResult(false, "مفيش اختيار من التطبيقات", "معلش، مش هفتح حاجة")
+                            ToolResult(false, context.getString(R.string.tr_103), context.getString(R.string.tr_100))
                         }
                     }
                     AppResolver.AppMatch.None ->
-                        ToolResult(false, "مفيش تطبيق اسمه $raw", "مفيش تطبيق اسمه $raw")
+                        ToolResult(false, context.getString(R.string.tr_104, raw), context.getString(R.string.tr_104, raw))
                 }
             }
 
@@ -174,36 +193,36 @@ class ToolRunner(
 
             "show_agent_screen" -> {
                 host.openAgentScreen()
-                ToolResult(true, "فتحت شاشة كينو", "شاشة كينو مفتوحة")
+                ToolResult(true, context.getString(R.string.tr_068), context.getString(R.string.tr_054))
             }
 
             "stop_screen" -> {
                 ScreenCaptureService.stop(context)
-                ToolResult(true, "قفلت لايف الشاشة", "قفلت لايف الشاشة")
+                ToolResult(true, context.getString(R.string.tr_074), context.getString(R.string.tr_074))
             }
 
             "read_screen" -> {
                 if (!ScreenCaptureService.running) {
-                    val msg = "اللايف مقفول. محتاج «افتح لايف لشاشتي» الأول، وبعدها أقدر أقرا الشاشة."
-                    return ToolResult(false, msg, "افتح لايف شاشتي الأول")
+                    val msg = context.getString(R.string.tr_034)
+                    return ToolResult(false, msg, context.getString(R.string.tr_018))
                 }
                 val reading = ScreenOcr.read(context, force = true, liveOpen = true)
                 when {
                     reading.blocked -> {
                         screenSourced = false
-                        val note = reading.note ?: "مش قادر أشوف الشاشة دي"
+                        val note = reading.note ?: context.getString(R.string.tr_092)
                         ToolResult(false, note, note)
                     }
                     reading.text.isBlank() -> {
                         screenSourced = false
-                        ToolResult(true, "مفيش نص واضح على الشاشة", "مفيش نص واضح على الشاشة")
+                        ToolResult(true, context.getString(R.string.tr_112), context.getString(R.string.tr_112))
                     }
                     else -> {
                         screenSourced = true
                         ToolResult(
                             true,
                             ScreenText.forModel(reading.text, reading.looksLikeCommand),
-                            "قريت اللي على الشاشة: " + reading.text.replace("\n", " ").take(90)
+                            context.getString(R.string.tr_071) + reading.text.replace("\n", " ").take(90)
                         )
                     }
                 }
@@ -212,19 +231,19 @@ class ToolRunner(
             "share_screen_frame" -> {
                 val settings = Settings.get(context)
                 if (!settings.sendFrameToVisionModel) {
-                    val msg = "إرسال اللقطات للموديل مقفول في الإعدادات"
+                    val msg = context.getString(R.string.tr_011)
                     return ToolResult(false, msg, msg)
                 }
                 val frame = ScreenFrames.get()
                 if (frame == null || !ScreenFrames.isFresh(5000) || ScreenFrames.lastEmpty) {
-                    val msg = "مفيش لقطة واضحة أبعتاها"
+                    val msg = context.getString(R.string.tr_107)
                     return ToolResult(false, msg, msg)
                 }
                 val answer = try {
                     Vision.ask(settings, frame, a.optString("question"))
                 } catch (t: Throwable) {
-                    val msg = "الموديل مش عارف يقرا الصورة: ${t.message}"
-                    return ToolResult(false, msg, "مش قادر أبعت اللقطة للموديل")
+                    val msg = context.getString(R.string.tr_039, t)
+                    return ToolResult(false, msg, context.getString(R.string.tr_089))
                 }
                 ToolResult(true, answer, answer.take(200))
             }
@@ -232,27 +251,27 @@ class ToolRunner(
             "open_url" -> {
                 var url = a.optString("url").trim()
                 if (!url.startsWith("http://") && !url.startsWith("https://")) url = "https://$url"
-                launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)), "اللينك")
+                launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)), context.getString(R.string.tr_035))
             }
 
             "web_search" -> {
                 val q = a.optString("query")
                 val url = "https://www.google.com/search?q=" + URLEncoder.encode(q, "UTF-8")
-                launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)), "البحث")
+                launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)), context.getString(R.string.tr_022))
             }
 
             "set_alarm" -> {
                 val h = a.optInt("hour", 7).coerceIn(0, 23)
                 val m = a.optInt("minute", 0).coerceIn(0, 59)
-                val label = a.optString("label", "منبه كينو")
+                val label = a.optString("label", context.getString(R.string.tr_115))
                 val whenText = a.optString("when").ifBlank { TimeWords.humanClock(h, m) }
                 if (AlarmScheduler.setAlarm(context, h, m, label)) {
-                    ToolResult(true, "منبه اتظبط على $whenText", "ظبطت منبه على $whenText")
+                    ToolResult(true, context.getString(R.string.tr_114, whenText), context.getString(R.string.tr_060, whenText))
                 } else {
                     ToolResult(
                         false,
-                        "مش قادر أظبط المنبه على التلفون ده. جرّب من تطبيق الساعة.",
-                        "مش قادر أظبط المنبه على التلفون ده"
+                        context.getString(R.string.tr_094),
+                        context.getString(R.string.tr_093)
                     )
                 }
             }
@@ -260,13 +279,13 @@ class ToolRunner(
             "set_timer" -> {
                 val secs = a.optInt("seconds", 60).coerceAtLeast(1)
                 val whenText = a.optString("when").ifBlank { TimeWords.humanDuration(secs) }
-                if (AlarmScheduler.setTimer(context, secs, a.optString("label", "مؤقت كينو"))) {
-                    ToolResult(true, "مؤقت $whenText بدأ", "بدأت مؤقت $whenText")
+                if (AlarmScheduler.setTimer(context, secs, a.optString("label", context.getString(R.string.tr_078)))) {
+                    ToolResult(true, context.getString(R.string.tr_077, whenText), context.getString(R.string.tr_042, whenText))
                 } else {
                     ToolResult(
                         false,
-                        "مش قادر أشغل المؤقت على التلفون ده. جرّب من تطبيق الساعة.",
-                        "مش قادر أشغل المؤقت على التلفون ده"
+                        context.getString(R.string.tr_091),
+                        context.getString(R.string.tr_090)
                     )
                 }
             }
@@ -278,19 +297,19 @@ class ToolRunner(
 
             "get_time" -> {
                 val withDate = a.optBoolean("with_date", false)
-                val s = if (withDate) "${Device.timeText()}، ${Device.dateText()}" else "الساعة ${Device.timeText()}"
+                val s = if (withDate) context.getString(R.string.tr_001, Device) else context.getString(R.string.tr_026, Device)
                 ToolResult(true, s, s)
             }
 
             "read_notifications" -> {
                 if (!NotificationStore.hasAccess(context)) {
-                    val msg = "محتاج تفعّل إذن قراءة الإشعارات من إعدادات النظام"
+                    val msg = context.getString(R.string.tr_085)
                     return ToolResult(false, msg, msg)
                 }
                 val limit = a.optInt("limit", 5).coerceIn(1, 10)
                 val rows = NotificationStore.recent(limit)
                 if (rows.isEmpty()) {
-                    return ToolResult(true, "مفيش إشعارات", "مفيش إشعارات دلوقتي")
+                    return ToolResult(true, context.getString(R.string.tr_101), context.getString(R.string.tr_102))
                 }
                 val sb = StringBuilder()
                 for (r in rows) {
@@ -299,7 +318,7 @@ class ToolRunner(
                     sb.append("\n")
                 }
                 val spoken = rows.joinToString("، ") { it.title.ifBlank { it.app } }
-                ToolResult(true, sb.toString().trim(), "عندك: $spoken")
+                ToolResult(true, sb.toString().trim(), context.getString(R.string.tr_062, spoken))
             }
 
             "get_location" -> {
@@ -308,7 +327,7 @@ class ToolRunner(
                 val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
                     PackageManager.PERMISSION_GRANTED
                 if (!fine && !coarse) {
-                    val msg = "محتاج إذن الموقع من التطبيق"
+                    val msg = context.getString(R.string.tr_082)
                     return ToolResult(false, msg, msg)
                 }
                 val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -322,11 +341,11 @@ class ToolRunner(
                     if (l != null && (best == null || l.time > best.time)) best = l
                 }
                 if (best == null) {
-                    val msg = "مفيش موقع معروف دلوقتي"
+                    val msg = context.getString(R.string.tr_110)
                     ToolResult(false, msg, msg)
                 } else {
                     val s = "%.4f, %.4f".format(best.latitude, best.longitude)
-                    ToolResult(true, "الموقع التقريبي: $s", "أنت قريب من $s")
+                    ToolResult(true, context.getString(R.string.tr_040, s), context.getString(R.string.tr_006, s))
                 }
             }
 
@@ -343,9 +362,9 @@ class ToolRunner(
                     }
                 }
                 if (done) {
-                    ToolResult(true, if (on) "الكشاف شغال" else "الكشاف مقفول", if (on) "نورت الكشاف" else "طفيته")
+                    ToolResult(true, if (on) context.getString(R.string.tr_032) else context.getString(R.string.tr_033), if (on) context.getString(R.string.tr_116) else context.getString(R.string.tr_059))
                 } else {
-                    ToolResult(false, "مفيش فلاش على الجهاز", "مفيش فلاش على الجهاز")
+                    ToolResult(false, context.getString(R.string.tr_106), context.getString(R.string.tr_106))
                 }
             }
 
@@ -354,26 +373,26 @@ class ToolRunner(
                 when (a.optString("mode", "up")) {
                     "mute" -> {
                         am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
-                        ToolResult(true, "الصوت اتكتم", "كتمت الصوت")
+                        ToolResult(true, context.getString(R.string.tr_028), context.getString(R.string.tr_075))
                     }
                     "unmute" -> {
                         am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
-                        ToolResult(true, "الصوت شغال", "شغلت الصوت")
+                        ToolResult(true, context.getString(R.string.tr_029), context.getString(R.string.tr_056))
                     }
                     "level" -> {
                         val pct = a.optInt("level", 50).coerceIn(0, 100)
                         val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
                         val v = Math.round(max * pct / 100f)
                         am.setStreamVolume(AudioManager.STREAM_MUSIC, v, AudioManager.FLAG_SHOW_UI)
-                        ToolResult(true, "الصوت على $pct%", "خليت الصوت $pct في المية")
+                        ToolResult(true, context.getString(R.string.tr_030, pct), context.getString(R.string.tr_052, pct))
                     }
                     "down" -> {
                         am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
-                        ToolResult(true, "وطيت الصوت", "وطيت الصوت")
+                        ToolResult(true, context.getString(R.string.tr_119), context.getString(R.string.tr_119))
                     }
                     else -> {
                         am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
-                        ToolResult(true, "عليت الصوت", "عليت الصوت")
+                        ToolResult(true, context.getString(R.string.tr_061), context.getString(R.string.tr_061))
                     }
                 }
             }
@@ -389,38 +408,38 @@ class ToolRunner(
                     "battery" -> android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS
                     else -> android.provider.Settings.ACTION_SETTINGS
                 }
-                launch(Intent(action), "الإعدادات")
+                launch(Intent(action), context.getString(R.string.tr_021))
             }
 
             "save_note" -> {
                 val text = a.optString("text").trim()
-                if (text.isBlank()) return ToolResult(false, "الملاحظة فاضية", "الملاحظة فاضية")
+                if (text.isBlank()) return ToolResult(false, context.getString(R.string.tr_038), context.getString(R.string.tr_038))
                 NotesStore.add(context, text)
-                ToolResult(true, "اتحفظت ملاحظة: $text", "سجلت: $text")
+                ToolResult(true, context.getString(R.string.tr_016, text), context.getString(R.string.tr_053, text))
             }
 
             "read_notes" -> {
                 val limit = a.optInt("limit", 5).coerceIn(1, 10)
                 val notes = NotesStore.recent(context, limit)
                 if (notes.isEmpty()) {
-                    ToolResult(true, "مفيش ملاحظات", "مفيش ملاحظات محفوظة")
+                    ToolResult(true, context.getString(R.string.tr_108), context.getString(R.string.tr_109))
                 } else {
                     val sb = StringBuilder()
                     for (n in notes) sb.append("• ").append(n.second).append("\n")
-                    ToolResult(true, sb.toString().trim(), "آخر ملاحظات: " + notes.joinToString("، ") { it.second })
+                    ToolResult(true, sb.toString().trim(), context.getString(R.string.tr_003) + notes.joinToString("، ") { it.second })
                 }
             }
 
             "go_home" -> {
                 val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                launch(i, "الشاشة الرئيسية")
+                launch(i, context.getString(R.string.tr_027))
             }
 
             "send_sms" -> {
                 val number = a.optString("number")
                 val msg = a.optString("message")
                 if (!host.ensurePermission(Manifest.permission.SEND_SMS)) {
-                    return ToolResult(false, "إذن إرسال الرسايل مرفوض", "محتاج إذن إرسال الرسايل")
+                    return ToolResult(false, context.getString(R.string.tr_007), context.getString(R.string.tr_079))
                 }
                 val sms: SmsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     context.getSystemService(SmsManager::class.java)
@@ -429,42 +448,60 @@ class ToolRunner(
                     SmsManager.getDefault()
                 }
                 sms.sendTextMessage(number, null, msg, null, null)
-                ToolResult(true, "اتبعتت رسالة لـ $number", "بعتت الرسالة")
+                ToolResult(true, context.getString(R.string.tr_015, number), context.getString(R.string.tr_043))
             }
 
             "place_call" -> {
                 if (!host.ensurePermission(Manifest.permission.CALL_PHONE)) {
-                    return ToolResult(false, "إذن المكالمات مرفوض", "محتاج إذن المكالمات")
+                    return ToolResult(false, context.getString(R.string.tr_009), context.getString(R.string.tr_081))
                 }
                 val number = a.optString("number")
-                launch(Intent(Intent.ACTION_CALL, Uri.parse("tel:$number")), "المكالمة")
+                launch(Intent(Intent.ACTION_CALL, Uri.parse("tel:$number")), context.getString(R.string.tr_037))
+            }
+
+            "open_whatsapp_chat" -> {
+                val who = a.optString("name").ifBlank { a.optString("display") }
+                val number = a.optString("number").replace(Regex("[^0-9+]"), "")
+                if (number.isBlank()) {
+                    return ToolResult(false, context.getString(R.string.tr_099, who), context.getString(R.string.tr_099, who))
+                }
+                val url = "https://wa.me/" + number.replace("+", "")
+                val r = launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)), "واتساب")
+                if (r.ok) {
+                    ToolResult(true, context.getString(R.string.tr_069), context.getString(R.string.tr_070))
+                } else r
             }
 
             "send_whatsapp" -> {
                 val number = a.optString("number").replace(Regex("[^0-9+]"), "")
                 val msg = a.optString("message")
                 val url = "https://wa.me/$number?text=" + URLEncoder.encode(msg, "UTF-8")
-                val r = launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)), "واتساب")
-                if (r.ok) {
-                    ToolResult(true, "فتحت واتساب والرسالة جاهزة، محتاج تدوس إرسال", "فتحت واتساب، دوس إرسال")
-                } else r
+                val r = launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)), context.getString(R.string.tr_117))
+                if (!r.ok) return r
+                // The deep link types the text. Tapping send needs the accessibility service,
+                // and even then we say what we did, never that it was delivered.
+                if (tapSendIfPossible()) {
+                    ToolResult(true, context.getString(R.string.tr_069b), context.getString(R.string.tr_070b))
+                } else {
+                    ToolResult(true, context.getString(R.string.tr_069), context.getString(R.string.tr_070))
+                }
             }
 
             "take_photo" -> {
                 if (!host.ensurePermission(Manifest.permission.CAMERA)) {
-                    return ToolResult(false, "إذن الكاميرا مرفوض", "محتاج إذن الكاميرا")
+                    return ToolResult(false, context.getString(R.string.tr_008), context.getString(R.string.tr_080))
                 }
                 val path = host.takePhoto()
                 if (path.isBlank()) {
-                    ToolResult(false, "مفيش صورة اتاخدت", "مفيش صورة اتاخدت")
+                    ToolResult(false, context.getString(R.string.tr_105), context.getString(R.string.tr_105))
                 } else {
-                    ToolResult(true, "الصورة اتحفظت في $path", "صورت وحفظت الصورة")
+                    ToolResult(true, context.getString(R.string.tr_031, path), context.getString(R.string.tr_058))
                 }
             }
 
             "read_contacts" -> {
                 if (!host.ensurePermission(Manifest.permission.READ_CONTACTS)) {
-                    return ToolResult(false, "إذن جهات الاتصال مرفوض", "محتاج إذن جهات الاتصال")
+                    return ToolResult(false, context.getString(R.string.tr_010), context.getString(R.string.tr_083))
                 }
                 val q = a.optString("query")
                 val limit = a.optInt("limit", 10).coerceIn(1, 30)
@@ -485,8 +522,8 @@ class ToolRunner(
                         count++
                     }
                 }
-                if (count == 0) ToolResult(true, "مفيش نتايج", "مفيش نتايج")
-                else ToolResult(true, sb.toString().trim(), "لقيت $count نتيجة")
+                if (count == 0) ToolResult(true, context.getString(R.string.tr_111), context.getString(R.string.tr_111))
+                else ToolResult(true, sb.toString().trim(), context.getString(R.string.tr_076, count))
             }
 
             "set_system_setting" -> {
@@ -500,53 +537,53 @@ class ToolRunner(
                                 if (enabled) android.app.NotificationManager.INTERRUPTION_FILTER_NONE
                                 else android.app.NotificationManager.INTERRUPTION_FILTER_ALL
                             )
-                            ToolResult(true, "وضع عدم الإزعاج " + if (enabled) "شغال" else "مقفول", "تم")
+                            ToolResult(true, context.getString(R.string.tr_118) + if (enabled) context.getString(R.string.tr_055) else context.getString(R.string.tr_113), context.getString(R.string.tr_046))
                         } else {
-                            launch(Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS), "إعدادات عدم الإزعاج")
-                            ToolResult(false, "محتاج تفعّل صلاحية عدم الإزعاج", "افتح الإعدادات واسمح بالصلاحية")
+                            launch(Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS), context.getString(R.string.tr_014))
+                            ToolResult(false, context.getString(R.string.tr_086), context.getString(R.string.tr_017))
                         }
                     }
                     "wifi" -> {
-                        launch(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS), "الواي فاي")
-                        ToolResult(true, "فتحت إعدادات الواي فاي", "فتحت إعدادات الواي فاي، شغله من هناك")
+                        launch(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS), context.getString(R.string.tr_041))
+                        ToolResult(true, context.getString(R.string.tr_066), context.getString(R.string.tr_067))
                     }
                     "bluetooth" -> {
-                        launch(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS), "البلوتوث")
-                        ToolResult(true, "فتحت إعدادات البلوتوث", "فتحت إعدادات البلوتوث، شغله من هناك")
+                        launch(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS), context.getString(R.string.tr_023))
+                        ToolResult(true, context.getString(R.string.tr_064), context.getString(R.string.tr_065))
                     }
-                    else -> ToolResult(false, "إعداد غير معروف: $setting", "إعداد غير معروف")
+                    else -> ToolResult(false, context.getString(R.string.tr_013, setting), context.getString(R.string.tr_012))
                 }
             }
 
             "open_payment_page" -> {
                 var url = a.optString("url").trim()
                 if (!url.startsWith("http")) url = "https://$url"
-                launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)), "صفحة الدفع")
+                launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)), context.getString(R.string.tr_057))
             }
 
-            "open_control_screen" -> launch(Intent(context, ControlActivity::class.java), "تحكم كامل")
+            "open_control_screen" -> launch(Intent(context, ControlActivity::class.java), context.getString(R.string.tr_045))
 
             "full_control_off" -> {
                 val store = ControlStore.get(context)
                 store.killed = true
                 store.masterEnabled = false
                 ControlStatus.refresh(context)
-                ToolResult(true, "التحكم الكامل اتقفل. مفيش ضغطة هتتنفذ.", "قفلت التحكم الكامل")
+                ToolResult(true, context.getString(R.string.tr_024), context.getString(R.string.tr_073))
             }
 
             "read_screen_tree" -> {
                 val engine = KinoAccessibilityService.engine(context)
                     ?: return ToolResult(
                         false,
-                        "خدمة التحكم مش شغالة. افتحها من الإعدادات ← تحكم كامل.",
-                        "التحكم الكامل مش مفعّل"
+                        context.getString(R.string.tr_051),
+                        context.getString(R.string.tr_025)
                     )
                 val r = engine.readTree()
                 if (r.ok) {
                     ToolResult(
                         true,
                         ScreenText.forModel(r.text, ScreenText.looksLikeCommand(r.text)),
-                        "قريت شجرة الشاشة"
+                        context.getString(R.string.tr_072)
                     )
                 } else {
                     ToolResult(false, r.text, r.text)
@@ -555,7 +592,7 @@ class ToolRunner(
 
             "tap_on_screen" -> {
                 val engine = KinoAccessibilityService.engine(context)
-                    ?: return ToolResult(false, "خدمة التحكم مش شغالة.", "التحكم الكامل مش مفعّل")
+                    ?: return ToolResult(false, context.getString(R.string.tr_050), context.getString(R.string.tr_025))
                 val r = engine.tapText(
                     a.optString("text"),
                     a.optString("amount").ifBlank { null },
@@ -566,26 +603,26 @@ class ToolRunner(
 
             "type_on_screen" -> {
                 val engine = KinoAccessibilityService.engine(context)
-                    ?: return ToolResult(false, "خدمة التحكم مش شغالة.", "التحكم الكامل مش مفعّل")
+                    ?: return ToolResult(false, context.getString(R.string.tr_050), context.getString(R.string.tr_025))
                 val r = engine.typeText(a.optString("text"), a.optString("into").ifBlank { null })
                 ToolResult(r.ok, r.text, r.text)
             }
 
             "scroll_screen" -> {
                 val engine = KinoAccessibilityService.engine(context)
-                    ?: return ToolResult(false, "خدمة التحكم مش شغالة.", "التحكم الكامل مش مفعّل")
+                    ?: return ToolResult(false, context.getString(R.string.tr_050), context.getString(R.string.tr_025))
                 val r = engine.scroll(a.optString("direction") != "backward")
                 ToolResult(r.ok, r.text, r.text)
             }
 
             "nav_action" -> {
                 val engine = KinoAccessibilityService.engine(context)
-                    ?: return ToolResult(false, "خدمة التحكم مش شغالة.", "التحكم الكامل مش مفعّل")
+                    ?: return ToolResult(false, context.getString(R.string.tr_050), context.getString(R.string.tr_025))
                 val r = engine.navigate(a.optString("where"))
                 ToolResult(r.ok, r.text, r.text)
             }
 
-            else -> ToolResult(false, "أداة غير منفذة: $name", "مش عارف أعمل كده")
+            else -> ToolResult(false, context.getString(R.string.tr_005, name), context.getString(R.string.tr_088))
         }
     }
 }

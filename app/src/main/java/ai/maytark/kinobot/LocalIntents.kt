@@ -308,6 +308,15 @@ object LocalIntents {
                     return LocalResult.Act("send_whatsapp", args("name" to who, "message" to msg))
                 }
             }
+            val chat = Regex(
+                "(?:واتساب|واتس|whatsapp)\\s+(?:على|علي|في)?\\s*(?:محادثه|محادثة|شات|دردشه|دردشة)\\s+(.+)$"
+            ).find(t)
+            if (chat != null) {
+                val who = chat.groupValues[1].trim()
+                if (who.isNotBlank()) {
+                    return LocalResult.Act("open_whatsapp_chat", args("name" to who))
+                }
+            }
             val who = afterTrigger(t, listOf("واتساب", "واتس", "whatsapp"))
             if (who != null) {
                 return LocalResult.Act("open_app", args("name" to "واتساب"))
@@ -408,6 +417,14 @@ object LocalIntents {
         }
 
         // ---------- search the web ----------
+        // «ابحث في جوجل عن كذا» / «دور في النت على كذا»: the site words are not part of the query.
+        val siteSearch = Regex(
+            "^(?:ابحث|ابحثي|دور|دوري)\\s+(?:في|علي|على|علي|جوه)\\s*(?:جوجل|google|النت|الانترنت|الإنترنت|الويب|المتصفح)?\\s*(?:عن|علي|على)?\\s+(.+)$"
+        ).find(t)
+        if (siteSearch != null) {
+            val q = siteSearch.groupValues[1].trim()
+            if (q.length > 1) return LocalResult.Act("web_search", args("query" to q))
+        }
         if (hasAny(t, "ابحث", "دور علي", "دور على", "search")) {
             val q = afterTrigger(
                 t, listOf("ابحث عن", "ابحث", "دور علي", "دور على", "search for", "search")

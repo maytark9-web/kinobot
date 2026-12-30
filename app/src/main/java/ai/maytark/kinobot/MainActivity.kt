@@ -382,14 +382,16 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             matches.size > 1 -> {
                 val line = CallFlow.multiple(matches)
                 append(getString(R.string.ma_bubble_bot_prefix) + " " + line)
-                speaker.speak(line) {
-                    listenOnce(CallFlow.CONFIRM_MS, onHeard = { heard ->
+                announceThenListen(
+                    line,
+                    onHeard = { heard ->
                         val pick = matches.firstOrNull { m ->
                             LocalIntents.normalize(heard).contains(LocalIntents.normalize(m.name))
                         }
                         if (pick == null) cancelCall() else confirmAndDial(pick, raw)
-                    }, onSilence = { cancelCall() })
-                }
+                    },
+                    onSilence = { cancelCall() }
+                )
             }
             else -> confirmAndDial(matches.first(), raw)
         }
@@ -398,13 +400,34 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
     private fun confirmAndDial(match: ContactMatch, raw: String) {
         val line = CallFlow.announcement(match)
         append(getString(R.string.ma_bubble_bot_prefix) + " " + line)
-        speaker.speak(line) {
-            listenOnce(CallFlow.CONFIRM_MS, onHeard = { heard ->
-                when {
-                    CallFlow.yes(heard) -> dial(match, raw)
-                    else -> cancelCall()
-                }
-            }, onSilence = { cancelCall() })
+        announceThenListen(
+            line,
+            onHeard = { heard -> if (CallFlow.yes(heard)) dial(match, raw) else cancelCall() },
+            onSilence = { cancelCall() }
+        )
+    }
+
+    /**
+     * Speak the line, then listen. The listen starts when the speech finishes or after a short
+     * fallback, whichever comes first: if the engine never calls back (muted, busy, or text-only
+     * replies) the confirmation still gets its five seconds instead of dying silently.
+     */
+    private fun announceThenListen(line: String, onHeard: (String) -> Unit, onSilence: () -> Unit) {
+        var started = false
+        val start = {
+            if (!started) {
+                started = true
+                listenOnce(CallFlow.CONFIRM_MS, onHeard = onHeard, onSilence = onSilence)
+            }
+        }
+        if (settings.replyMode == "text") {
+            start()
+        } else {
+            speaker.speak(line) { start() }
+            lifecycleScope.launch {
+                delay(2500)
+                start()
+            }
         }
     }
 
@@ -550,6 +573,16 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
                     startCallFlow(result.args.optString("name"), raw)
                     return true
                 }
+                if (ToolSpecs.byName(result.tool)?.needsControl == true && !ControlStatus.serviceEnabled(this)) {
+                    val line = getString(R.string.ma_need_full_control)
+                    append(getString(R.string.ma_bubble_bot_prefix) + " " + line)
+                    say(line)
+                    addActionButton(getString(R.string.ma_open_control)) {
+                        startActivity(Intent(this, ControlActivity::class.java))
+                    }
+                    setStatus(getString(R.string.ma_ready))
+                    return false
+                }
                 setStatus(getString(R.string.ma_running))
                 StepBus.add(StepBus.Kind.TOOL, ToolSpecs.byName(result.tool)?.arabic ?: result.tool)
                 val res = runner.execute(result.tool, result.args)
@@ -573,7 +606,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
                 if (settings.offlineMode == "local_only") {
                     needsInternet(raw, getString(R.string.ma_local_only_unknown))
                 } else if (!settings.hasKey) {
-                    needsInternet(raw, getString(R.string.ma_no_key_unknown))
+                    showKeyPrompt(raw)
                 } else if (online) {
                     return runCloud(raw)
                 } else {
@@ -582,6 +615,39 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
                 return false
             }
         }
+    }
+
+    /** No model key: say exactly what is missing and put the fix one tap away. */
+    private fun showKeyPrompt(raw: String) {
+        pendingStore.add(raw)
+        val line = getString(R.string.ma_no_key_unknown)
+        append(getString(R.string.ma_bubble_bot_prefix) + " " + line)
+        say(line)
+        addActionButton(getString(R.string.ma_add_key)) {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
+        setStatus(getString(R.string.ma_ready))
+        refreshPending()
+    }
+
+    /** A chip under the last line that does one thing when tapped. */
+    private fun addActionButton(label: String, action: () -> Unit) {
+        val button = TextView(this)
+        button.text = label
+        button.setTextColor(ContextCompat.getColor(this, R.color.kb_blue_deep))
+        button.textSize = 13f
+        button.setPadding(dp(14), dp(8), dp(14), dp(8))
+        button.background = ContextCompat.getDrawable(this, R.drawable.bg_chip)
+        androidx.core.content.res.ResourcesCompat.getFont(this, R.font.cairo)?.let { button.typeface = it }
+        button.setOnClickListener { action() }
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = android.view.Gravity.CENTER_HORIZONTAL
+        row.setPadding(0, dp(4), 0, dp(4))
+        row.addView(button)
+        val index = chatList.indexOfChild(thinkingRow)
+        if (index >= 0) chatList.addView(row, index) else chatList.addView(row)
+        scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
     }
 
     private fun needsInternet(raw: String, reason: String) {

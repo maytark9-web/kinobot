@@ -17,4 +17,6 @@
     <color name="kb_note">#6B7C8C</color>
     <color name="kb_white_18">#2EFFFFFF</color>
     <color name="kb_white_70">#B3FFFFFF</color>
+    <color name="kb_bot_text">#12161C</color>
+    <color name="kb_user_text">#FFFFFF</color>
 </resources>
