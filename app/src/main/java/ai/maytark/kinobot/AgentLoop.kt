@@ -29,9 +29,14 @@ class AgentLoop(
 
     fun transcriptSize(): Int = messages.size
 
-    suspend fun run(userText: String, onEvent: (AgentEvent) -> Unit): String {
+    suspend fun run(
+        userText: String,
+        systemExtra: String = "",
+        onEvent: (AgentEvent) -> Unit
+    ): String {
         if (messages.isEmpty()) {
-            messages.add(JSONObject().put("role", "system").put("content", SYSTEM_PROMPT))
+            val base = if (systemExtra.isBlank()) SYSTEM_PROMPT else SYSTEM_PROMPT + "\n\n" + systemExtra
+            messages.add(JSONObject().put("role", "system").put("content", base))
         }
         messages.add(JSONObject().put("role", "user").put("content", userText))
         trim()

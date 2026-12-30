@@ -48,7 +48,7 @@ class ScreensTest {
         view.findViewById<TextView>(R.id.status).setTextColor(
             view.context.getColor(if (state == MicButton.State.IDLE) R.color.text_secondary else R.color.accent)
         )
-        view.findViewById<TextView>(R.id.log).text = log
+        ChatBubbles.render(view.context, view, log)
         view.findViewById<MicButton>(R.id.btnTalk).state = state
         view.findViewById<MicButton>(R.id.btnTalk).phase = 0.38f
         return view
@@ -236,7 +236,7 @@ class ScreensTest {
         val view = paparazzi.inflate<View>(R.layout.activity_main)
         view.findViewById<TextView>(R.id.badge).text = "محلي الأول • متصل • سحابة"
         view.findViewById<TextView>(R.id.status).text = "مستني إذنك: هبعت رسالة واتساب"
-        view.findViewById<TextView>(R.id.log).text = "أنت: ابعت واتساب لأحمد وقوله وصلت"
+        ChatBubbles.render(view.context, view, "أنت: ابعت واتساب لأحمد وقوله وصلت")
         val mic = view.findViewById<MicButton>(R.id.btnTalk)
         mic.state = MicButton.State.THINKING
         mic.phase = 0.55f

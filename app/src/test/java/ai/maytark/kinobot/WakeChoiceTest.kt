@@ -37,6 +37,12 @@ class WakeChoiceTest {
     }
 
     @Test
+    fun holdAndContinuousWindowAreTheRequestedTimes() {
+        assertEquals(3000L, MicButton.HOLD_MS)
+        assertEquals(180000L, WakeService.FOLLOW_UP_MS)
+    }
+
+    @Test
     fun threeMinuteFollowUpIsThreeMinutes() {
         assertEquals(180000L, WakeService.FOLLOW_UP_MS)
     }

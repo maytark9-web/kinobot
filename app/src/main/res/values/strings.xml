@@ -8,6 +8,7 @@
     <string name="wake_notification_title">كينو بيسمع</string>
     <string name="wake_state_waiting">بيسمع اسم كينو بس — مش بيسجل حاجة</string>
     <string name="wake_state_command">بسمع أمرك دلوقتي</string>
+    <string name="wake_state_continuous">وضع المحادثة المتصلة — بسمعك على طول</string>
     <string name="wake_notification_text">دوس للقفل أو لفتح التطبيق</string>
     <string name="wake_channel_name">السماع في الخلفية</string>
     <string name="mic_description">دوس واتكلم</string>

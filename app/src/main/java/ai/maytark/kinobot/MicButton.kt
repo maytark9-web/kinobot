@@ -4,22 +4,28 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.LinearInterpolator
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 
 /**
- * The one button that matters: a 160dp disc with a soft accent gradient.
- *
- * IDLE       calm, warm, still — never grey.
- * LISTENING  full accent fill plus a breathing pulse ring.
- * THINKING   a thin progress ring rotating on the rim.
- * SPEAKING   a still, evenly lit disc with a fixed ring (no motion at all).
+ * The primary action: a small blue pill with a mic in it. While it listens it opens up and
+ * shows twelve wave bars driven by the real microphone level plus a running mm:ss timer; the
+ * mic is replaced by a spinning rounded square. Nothing here is decorative — the bars follow
+ * [amplitude] and the timer counts real elapsed time.
  */
 class MicButton @JvmOverloads constructor(
     context: Context,
@@ -33,47 +39,119 @@ class MicButton @JvmOverloads constructor(
         set(value) {
             if (field == value) return
             field = value
-            phase = 0f
+            startedAt = if (value == State.LISTENING) SystemClock.elapsedRealtime() else 0L
+            if (value == State.LISTENING) bars.fill(0f)
             restartAnimator()
             invalidate()
         }
 
-    /** Animation phase 0..1. Exposed so a single frame can be drawn without a running animator. */
+    /** Fires after a three-second hold. The tap that follows is swallowed. */
+    var onHold: (() -> Unit)? = null
+
+    /** Real microphone loudness, 0..1, pushed in from the recogniser. */
+    var amplitude: Float = 0f
+        set(value) {
+            field = value.coerceIn(0f, 1f)
+        }
+
+    /** For a single still frame (renders, tests). The timer is real while the view is live. */
+    var elapsedForRender: Long = 0L
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    /** Set for a still frame (renders): the expansion the real animation would have reached. */
+    var expansionForRender: Float? = null
+
+    /** Animation phase 0..1, kept so a frame can be drawn without a running animator. */
     var phase: Float = 0f
         set(value) {
             field = value
             invalidate()
         }
 
-    private val accent = ContextCompat.getColor(context, R.color.accent)
-    private val onAccent = ContextCompat.getColor(context, R.color.on_accent)
-    private val hairline = ContextCompat.getColor(context, R.color.hairline)
+    private val accentTop = ContextCompat.getColor(context, R.color.kb_blue_sky)
+    private val accentBottom = ContextCompat.getColor(context, R.color.kb_blue_deep)
+    private val ink = Color.WHITE
 
-    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-    }
-    private val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
+        color = ink
     }
-    private val glyph = Path()
+    private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = ink
+    }
+    private val squarePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = ink
+    }
+    private val timerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ink
+        isAntiAlias = true
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+    }
 
+    private val pill = RectF()
+    private val micPath = Path()
+    private val bars = FloatArray(BARS)
     private var animator: ValueAnimator? = null
+    private var startedAt = 0L
+    private var expansion = 0f
 
     private val density = resources.displayMetrics.density
     private fun dp(v: Float) = v * density
 
-    /** The disc is 160dp across; the view is a little larger so the pulse ring has room. */
-    private val discRadius: Float
-        get() = minOf(width, height) * 0.5f * (160f / 200f)
+    private val holdHandler = Handler(Looper.getMainLooper())
+    private var holdFired = false
+    private val holdRunnable = Runnable {
+        holdFired = true
+        // A short tick at the moment it triggers, so he knows it took without looking.
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        onHold?.invoke()
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                holdFired = false
+                holdHandler.removeCallbacks(holdRunnable)
+                holdHandler.postDelayed(holdRunnable, HOLD_MS)
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> return true
+            MotionEvent.ACTION_UP -> {
+                holdHandler.removeCallbacks(holdRunnable)
+                // A hold is never also a tap.
+                if (!holdFired) performClick()
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                holdHandler.removeCallbacks(holdRunnable)
+                return true
+            }
+        }
+        return super.onTouchEvent(event)
+    }
+
+    override fun onDetachedFromWindow() {
+        holdHandler.removeCallbacks(holdRunnable)
+        animator?.cancel()
+        animator = null
+        super.onDetachedFromWindow()
+    }
 
     init {
         isClickable = true
         isFocusable = true
         contentDescription = context.getString(R.string.mic_description)
+        // dp() reads density, which is only available here, not at property-init time.
+        timerPaint.textSize = dp(12f)
+        ResourcesCompat.getFont(context, R.font.cairo)?.let { timerPaint.typeface = it }
     }
 
     override fun onAttachedToWindow() {
@@ -81,152 +159,179 @@ class MicButton @JvmOverloads constructor(
         restartAnimator()
     }
 
-    override fun onDetachedFromWindow() {
-        animator?.cancel()
-        animator = null
-        super.onDetachedFromWindow()
-    }
-
-    override fun onVisibilityChanged(changedView: View, visibility: Int) {
-        super.onVisibilityChanged(changedView, visibility)
-        restartAnimator()
-    }
+    private fun moving(): Boolean = state == State.LISTENING || state == State.THINKING
 
     private fun restartAnimator() {
         animator?.cancel()
         animator = null
-        if (!isAttachedToWindow || visibility != VISIBLE) return
-        val duration = when (state) {
-            State.LISTENING -> 2200L
-            State.THINKING -> 1200L
-            else -> return
+        if (!isAttachedToWindow || !moving()) {
+            invalidate()
+            return
         }
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            this.duration = duration
-            interpolator = LinearInterpolator()
+            duration = 1000
             repeatCount = ValueAnimator.INFINITE
-            addUpdateListener {
-                phase = it.animatedValue as Float
+            interpolator = LinearInterpolator()
+            addUpdateListener { a ->
+                phase = a.animatedValue as Float
+                if (state == State.LISTENING) smoothBars()
+                invalidate()
             }
             start()
         }
     }
 
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val size = dp(200f).toInt()
-        val w = resolveSize(size, widthMeasureSpec)
-        val h = resolveSize(size, heightMeasureSpec)
-        setMeasuredDimension(w, h)
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        val cx = width / 2f
-        val cy = height / 2f
-        val r = discRadius
-        if (r <= 0f) return
-
-        when (state) {
-            State.IDLE -> {
-                fillPaint.shader = RadialGradient(
-                    cx, cy, r,
-                    intArrayOf(withAlpha(accent, 0.22f), withAlpha(accent, 0.05f)),
-                    floatArrayOf(0f, 1f),
-                    Shader.TileMode.CLAMP
-                )
-                fillPaint.alpha = 255
-                canvas.drawCircle(cx, cy, r, fillPaint)
-                ringPaint.color = withAlpha(accent, 0.30f)
-                ringPaint.strokeWidth = dp(1.5f)
-                canvas.drawCircle(cx, cy, r - dp(0.75f), ringPaint)
-                drawGlyph(canvas, cx, cy, r, withAlpha(accent, 0.85f))
-            }
-
-            State.LISTENING -> {
-                // breathing pulse, two rings half a cycle apart
-                for (i in 0..1) {
-                    val p = (phase + i * 0.5f) % 1f
-                    ringPaint.color = withAlpha(accent, 0.28f * (1f - p))
-                    ringPaint.strokeWidth = dp(2f)
-                    canvas.drawCircle(cx, cy, r * (1f + 0.34f * p), ringPaint)
-                }
-                fillPaint.shader = RadialGradient(
-                    cx, cy, r,
-                    intArrayOf(accent, withAlpha(accent, 0.72f)),
-                    floatArrayOf(0f, 1f),
-                    Shader.TileMode.CLAMP
-                )
-                fillPaint.alpha = 255
-                canvas.drawCircle(cx, cy, r, fillPaint)
-                drawGlyph(canvas, cx, cy, r, onAccent)
-            }
-
-            State.THINKING -> {
-                fillPaint.shader = RadialGradient(
-                    cx, cy, r,
-                    intArrayOf(withAlpha(accent, 0.30f), withAlpha(accent, 0.14f)),
-                    floatArrayOf(0f, 1f),
-                    Shader.TileMode.CLAMP
-                )
-                fillPaint.alpha = 255
-                canvas.drawCircle(cx, cy, r, fillPaint)
-
-                ringPaint.color = hairline
-                ringPaint.strokeWidth = dp(1.5f)
-                canvas.drawCircle(cx, cy, r - dp(1.5f), ringPaint)
-
-                ringPaint.color = accent
-                ringPaint.strokeWidth = dp(3f)
-                val topLeft = cx - r + dp(1.5f)
-                canvas.drawArc(
-                    topLeft, cy - r + dp(1.5f),
-                    (r - dp(1.5f)) * 2f, (r - dp(1.5f)) * 2f,
-                    -90f + phase * 360f, 96f, false, ringPaint
-                )
-                drawGlyph(canvas, cx, cy, r, withAlpha(accent, 0.92f))
-            }
-
-            State.SPEAKING -> {
-                fillPaint.shader = RadialGradient(
-                    cx, cy, r,
-                    intArrayOf(withAlpha(accent, 0.20f), withAlpha(accent, 0.08f)),
-                    floatArrayOf(0f, 1f),
-                    Shader.TileMode.CLAMP
-                )
-                fillPaint.alpha = 255
-                canvas.drawCircle(cx, cy, r, fillPaint)
-                ringPaint.color = withAlpha(accent, 0.45f)
-                ringPaint.strokeWidth = dp(2f)
-                canvas.drawCircle(cx, cy, r * 1.04f - dp(1f), ringPaint)
-                drawGlyph(canvas, cx, cy, r, withAlpha(accent, 0.95f))
-            }
+    /** Bars chase the live level with a little lag, so they move like a voice and not a spike. */
+    private fun smoothBars() {
+        for (i in 0 until BARS) {
+            val envelope = 0.45f + 0.55f * kotlin.math.abs(
+                kotlin.math.sin((phase * 2 * Math.PI + i * 0.55).toFloat())
+            )
+            val target = (amplitude * envelope).coerceIn(0f, 1f)
+            bars[i] += (target - bars[i]) * 0.35f
         }
     }
 
-    private fun drawGlyph(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
-        val s = r / dp(80f)
-        glyphPaint.color = color
-        glyphPaint.strokeWidth = dp(2.6f) * s
-        glyph.reset()
-        val halfW = dp(9f) * s
-        val top = cy - dp(26f) * s
-        val bottom = cy + dp(4f) * s
-        glyph.addRoundRect(
-            cx - halfW, top, cx + halfW, bottom,
-            halfW, halfW, Path.Direction.CW
-        )
-        canvas.drawPath(glyph, glyphPaint)
-
-        glyphPaint.strokeWidth = dp(2.2f) * s
-        canvas.drawLine(cx, bottom + dp(2f) * s, cx, bottom + dp(12f) * s, glyphPaint)
-        canvas.drawLine(
-            cx - dp(12f) * s, bottom + dp(12f) * s,
-            cx + dp(12f) * s, bottom + dp(12f) * s,
-            glyphPaint
-        )
+    /** Fills the bars for one still frame at [level], the same shape the live animation makes. */
+    fun seedBarsForRender(level: Float) {
+        for (i in 0 until BARS) {
+            val envelope = 0.45f + 0.55f * kotlin.math.abs(
+                kotlin.math.sin((phase * 2 * Math.PI + i * 0.55).toFloat())
+            )
+            bars[i] = (level * envelope).coerceIn(0f, 1f)
+        }
+        invalidate()
     }
 
-    private fun withAlpha(color: Int, fraction: Float): Int {
-        val a = (Color.alpha(color) * fraction).toInt().coerceIn(0, 255)
-        return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
+    private fun expanded(): Float = when (state) {
+        State.LISTENING -> 1f
+        State.SPEAKING -> 0.55f
+        State.THINKING -> 0f
+        State.IDLE -> 0f
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val target = expanded()
+        expansion = expansionForRender ?: run {
+            expansion += (target - expansion) * 0.25f
+            if (kotlin.math.abs(target - expansion) < 0.01f) expansion = target
+            expansion
+        }
+
+        val h = minOf(height.toFloat(), dp(56f))
+        val small = h
+        val wide = minOf(width.toFloat() - dp(8f), dp(250f))
+        val w = small + (wide - small) * expansion
+        val cx = width / 2f
+        val cy = height / 2f
+        pill.set(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
+
+        fill.shader = LinearGradient(
+            pill.left, pill.top, pill.right, pill.bottom,
+            intArrayOf(accentTop, accentBottom), null, Shader.TileMode.CLAMP
+        )
+        val radius = h / 2f
+        canvas.drawRoundRect(pill, radius, radius, fill)
+
+        when (state) {
+            State.IDLE -> drawMic(canvas, cx, cy, h)
+            State.THINKING -> drawSpinningSquare(canvas, cx, cy)
+            State.LISTENING -> drawListening(canvas, h)
+            State.SPEAKING -> drawSpeaking(canvas, h)
+        }
+    }
+
+    private fun drawMic(canvas: Canvas, cx: Float, cy: Float, h: Float) {
+        val s = h * 0.34f
+        glyph.strokeWidth = dp(1.9f)
+        micPath.reset()
+        val bodyW = s * 0.46f
+        val bodyTop = cy - s * 0.52f
+        val bodyBottom = cy + s * 0.10f
+        micPath.addRoundRect(
+            RectF(cx - bodyW / 2f, bodyTop, cx + bodyW / 2f, bodyBottom),
+            bodyW / 2f, bodyW / 2f, Path.Direction.CW
+        )
+        canvas.drawPath(micPath, glyph)
+        canvas.drawArc(
+            RectF(cx - s * 0.36f, cy - s * 0.28f, cx + s * 0.36f, cy + s * 0.40f),
+            0f, 180f, false, glyph
+        )
+        canvas.drawLine(cx, cy + s * 0.40f, cx, cy + s * 0.62f, glyph)
+    }
+
+    private fun drawSpinningSquare(canvas: Canvas, cx: Float, cy: Float) {
+        val side = dp(14f)
+        canvas.save()
+        canvas.rotate(phase * 360f, cx, cy)
+        val r = RectF(cx - side / 2f, cy - side / 2f, cx + side / 2f, cy + side / 2f)
+        canvas.drawRoundRect(r, dp(3f), dp(3f), squarePaint)
+        canvas.restore()
+    }
+
+    private fun drawListening(canvas: Canvas, h: Float) {
+        val left = pill.left + dp(14f)
+        drawSpinningSquare(canvas, left + dp(7f), height / 2f)
+
+        val timerText = format(elapsed())
+        val timerX = left + dp(24f)
+        val baseline = height / 2f - (timerPaint.descent() + timerPaint.ascent()) / 2f
+        canvas.drawText(timerText, timerX, baseline, timerPaint)
+        val timerW = timerPaint.measureText(timerText)
+
+        val barsLeft = timerX + timerW + dp(10f)
+        val barsRight = pill.right - dp(14f)
+        val span = (barsRight - barsLeft).coerceAtLeast(dp(24f))
+        val step = span / BARS
+        val barW = minOf(dp(2.2f), step * 0.5f)
+        val maxH = h * 0.52f
+        val centerY = height / 2f
+        for (i in 0 until BARS) {
+            val level = bars[i].coerceIn(0f, 1f)
+            val bh = dp(2f) + (maxH - dp(2f)) * level
+            val x = barsLeft + step * i + step / 2f
+            val r = RectF(x - barW / 2f, centerY - bh / 2f, x + barW / 2f, centerY + bh / 2f)
+            canvas.drawRoundRect(r, barW, barW, barPaint)
+        }
+    }
+
+    private fun drawSpeaking(canvas: Canvas, h: Float) {
+        val barsLeft = pill.left + dp(16f)
+        val barsRight = pill.right - dp(16f)
+        val span = (barsRight - barsLeft).coerceAtLeast(dp(24f))
+        val step = span / BARS
+        val barW = minOf(dp(2.2f), step * 0.5f)
+        val centerY = height / 2f
+        for (i in 0 until BARS) {
+            val envelope = 0.35f + 0.35f * kotlin.math.abs(
+                kotlin.math.sin((i * 0.7).toFloat())
+            )
+            val bh = dp(2f) + (h * 0.4f) * envelope
+            val x = barsLeft + step * i + step / 2f
+            canvas.drawRoundRect(
+                RectF(x - barW / 2f, centerY - bh / 2f, x + barW / 2f, centerY + bh / 2f),
+                barW, barW, barPaint
+            )
+        }
+    }
+
+    private fun elapsed(): Long = if (state == State.LISTENING) {
+        val live = if (startedAt > 0L) SystemClock.elapsedRealtime() - startedAt else 0L
+        if (live > 0L) live else elapsedForRender
+    } else {
+        elapsedForRender
+    }
+
+    private fun format(ms: Long): String {
+        val total = (ms / 1000L).coerceAtLeast(0L)
+        val m = total / 60
+        val s = total % 60
+        return String.format(java.util.Locale.US, "%02d:%02d", m, s)
+    }
+
+    companion object {
+        const val BARS = 12
+        const val HOLD_MS = 3000L
     }
 }

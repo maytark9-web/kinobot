@@ -73,8 +73,34 @@ class WakeService : Service() {
         }
         startInForeground()
         running = true
-        startEngine()
+        if (intent?.action == ACTION_START_CONTINUOUS) {
+            beginContinuous()
+        } else {
+            startEngine()
+        }
         return START_STICKY
+    }
+
+    /**
+     * Continuous conversation: the mic stays open and each command buys another three
+     * minutes. When those run out it falls back to waiting for the name, exactly like a
+     * normal turn.
+     */
+    private fun beginContinuous() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notifyProblem("كينو مش قادر يسمع: مفيش إذن المايك")
+            return
+        }
+        if (busy) return
+        busy = true
+        paused = false
+        engine?.stop()
+        engine = null
+        followUpUntil = System.currentTimeMillis() + FOLLOW_UP_MS
+        updateNotification(getString(R.string.wake_state_continuous))
+        listenForCommand(1f)
     }
 
     private fun startInForeground() {
@@ -452,6 +478,7 @@ class WakeService : Service() {
 
     companion object {
         const val ACTION_START = "ai.maytark.kinobot.WAKE_START"
+        const val ACTION_START_CONTINUOUS = "ai.maytark.kinobot.WAKE_CONTINUOUS"
         const val ACTION_STOP = "ai.maytark.kinobot.WAKE_STOP"
         const val CHANNEL = "kino_wake"
         const val CHANNEL_GATE = "kino_gate"
@@ -464,6 +491,21 @@ class WakeService : Service() {
         fun start(context: Context): Boolean {
             return try {
                 val i = Intent(context, WakeService::class.java).setAction(ACTION_START)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(i)
+                } else {
+                    context.startService(i)
+                }
+                true
+            } catch (t: Throwable) {
+                false
+            }
+        }
+
+        /** Long press on the mic: listen continuously from wherever he is on the phone. */
+        fun startContinuous(context: Context): Boolean {
+            return try {
+                val i = Intent(context, WakeService::class.java).setAction(ACTION_START_CONTINUOUS)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(i)
                 } else {

@@ -50,7 +50,7 @@ class ToolRunner(
     /** True while the last thing this run read was the screen. The gate says so. */
     private var screenSourced = false
 
-    suspend fun execute(name: String, argsIn: JSONObject): ToolResult {
+    suspend fun execute(name: String, argsIn: JSONObject, alreadyConfirmed: Boolean = false): ToolResult {
         val spec = ToolSpecs.byName(name)
             ?: return ToolResult(false, "أداة غير معروفة: $name", "مش عارف أعمل كده")
 
@@ -65,7 +65,7 @@ class ToolRunner(
             argsIn
         }
 
-        if (spec.sensitive) {
+        if (spec.sensitive && !alreadyConfirmed) {
             val gate = Gate.build(name, args, screenSourced = screenSourced && name != "read_screen")
                 ?: return ToolResult(false, "بيانات ناقصة لـ $name", "محتاج بيانات ناقصة")
             host.progress("مستني إذنك: ${gate.title}")

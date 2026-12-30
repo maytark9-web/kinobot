@@ -43,8 +43,10 @@ class UpgradeScreensTest {
         val view = paparazzi.inflate<View>(R.layout.activity_main)
         view.findViewById<TextView>(R.id.badge).text = "محلي الأول • متصل • سحابة"
         view.findViewById<TextView>(R.id.status).text = "جاهز"
-        view.findViewById<TextView>(R.id.log).text =
+        ChatBubbles.render(
+            view.context, view,
             "أنت: افتح واتساب\nكينو: فتحت واتساب\nأنت: اقرا الشاشه\nكينو: الشاشة فيها رسالة من أحمد"
+        )
         view.findViewById<MicButton>(R.id.btnTalk).state = MicButton.State.IDLE
         view.findViewById<MicButton>(R.id.btnTalk).phase = 0.32f
         paparazzi.snapshot(view)

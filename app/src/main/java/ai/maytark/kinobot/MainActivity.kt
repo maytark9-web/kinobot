@@ -22,6 +22,8 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,10 +43,11 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
     private lateinit var btnTalk: MicButton
     private lateinit var btnSend: MaterialButton
     private lateinit var btnPending: MaterialButton
-    private lateinit var btnSettings: MaterialButton
-    private lateinit var btnHistory: MaterialButton
+    private lateinit var btnSettings: View
+    private lateinit var btnHistory: View
     private lateinit var input: EditText
-    private lateinit var log: TextView
+    private lateinit var chatList: android.widget.LinearLayout
+    private lateinit var thinkingRow: View
     private lateinit var status: TextView
     private lateinit var badge: TextView
     private lateinit var scroll: android.widget.ScrollView
@@ -62,6 +65,55 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
 
     private var pendingPermission: CompletableDeferred<Boolean>? = null
     private var pendingWakeStart = false
+    private var chipMode: ChipMode = ChipMode.NORMAL
+    private var pendingDataQuestion: String? = null
+
+    /** Data analysis can take one file or photo; text is read here, images go to the vision model. */
+    private val attachForAnalysis = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val question = pendingDataQuestion.orEmpty()
+        pendingDataQuestion = null
+        if (uri == null) {
+            if (question.isNotBlank()) {
+                chipMode = ChipMode.DATA
+                handleUtterance("حلل البيانات دي: $question")
+            }
+            return@registerForActivityResult
+        }
+        lifecycleScope.launch {
+            val read = withContext(Dispatchers.IO) { readForAnalysis(uri) }
+            if (read == null) {
+                append("كينو: مش قادر أقرا الملف ده. جرب ملف نص أو CSV.")
+                say("مش قادر أقرا الملف ده.")
+                return@launch
+            }
+            chipMode = ChipMode.DATA
+            val head = if (question.isBlank()) "حلل البيانات دي" else "حلل البيانات دي: $question"
+            handleUtterance("$head\n\n$read")
+        }
+    }
+
+    private fun readForAnalysis(uri: android.net.Uri): String? {
+        return try {
+            val type = contentResolver.getType(uri).orEmpty()
+            if (type.startsWith("image/")) {
+                // Images need the vision model; without it there is nothing honest to say.
+                return if (settings.sendFrameToVisionModel && settings.hasKey) {
+                    "[صورة مرفقة: " + (uri.lastPathSegment ?: "صورة") + "]"
+                } else {
+                    null
+                }
+            }
+            contentResolver.openInputStream(uri)?.use { stream ->
+                val bytes = stream.readBytes()
+                val capped = if (bytes.size > 200_000) bytes.copyOf(200_000) else bytes
+                String(capped, Charsets.UTF_8)
+            }
+        } catch (t: Throwable) {
+            null
+        }
+    }
     private var appChoice: CompletableDeferred<Int>? = null
     private var liveScreenCont: CompletableDeferred<String>? = null
     private var micBlockedUntil: Long = 0L
@@ -121,7 +173,8 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         btnSettings = findViewById(R.id.btnSettings)
         btnHistory = findViewById(R.id.btnHistory)
         input = findViewById(R.id.input)
-        log = findViewById(R.id.log)
+        chatList = findViewById(R.id.chatList)
+        thinkingRow = findViewById(R.id.thinkingRow)
         status = findViewById(R.id.status)
         badge = findViewById(R.id.badge)
         scroll = findViewById(R.id.scroll)
@@ -150,6 +203,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
                 StepBus.add(StepBus.Kind.ANALYSING, "بيفهم الأمر")
                 handleUtterance(text)
             },
+            onRms = { level -> if (this::btnTalk.isInitialized) btnTalk.amplitude = level },
             onError = { code, message ->
                 setStatus("جاهز")
                 if (voice.usedOnDevice && code != 5) {
@@ -169,10 +223,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         )
 
         btnTalk.setOnClickListener { toggleListening() }
-        btnTalk.setOnLongClickListener {
-            stopListening()
-            true
-        }
+        btnTalk.onHold = { startContinuousMode() }
 
         btnSend.setOnClickListener { sendTyped() }
         input.setOnEditorActionListener { _, actionId, _ ->
@@ -269,6 +320,139 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         setStatus(if (preferOnDevice) "بتسمع (على الجهاز)…" else "بتسمع (بالنت)…")
     }
 
+    /** Long press: the mic stays open in the background until three minutes of silence. */
+    private fun startContinuousMode() {
+        stopListening()
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_PERM)
+            append("كينو: محتاج إذن المايك للوضع المتصل.")
+            return
+        }
+        if (!WakeService.startContinuous(this)) {
+            append("كينو: النظام مش راضي يشغل السماع في الخلفية على الجهاز ده.")
+            say("النظام مش راضي يشغل السماع في الخلفية.")
+            return
+        }
+        setStatus("وضع المحادثة المتصلة")
+        append("كينو: الوضع المتصل شغال — اتكلم عادي وأنا برد، ولو سكت ٣ دقايق هرجع أستنى اسم كينو بس.")
+    }
+
+    // ------------------------------------------------------------ offline call flow
+
+    private var voiceConfirm: VoiceInput? = null
+    private var confirmJob: Job? = null
+    private var confirmDone = false
+
+    /**
+     * «اتصل على أحمد»: look the name up in the phone, say what was found, wait five seconds
+     * for a yes, then dial. A no or silence cancels and says so. All of it is offline.
+     */
+    private fun startCallFlow(name: String, raw: String) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            val line = "محتاج إذن جهات الاتصال عشان أدور بالاسم."
+            append("كينو: $line")
+            say(line)
+            return
+        }
+        val matches = CallFlow.lookup(this, name)
+        when {
+            matches.isEmpty() -> {
+                val line = CallFlow.noNumber(name)
+                append("كينو: $line")
+                say(line)
+                historyStore.add(HistoryStore.Entry(System.currentTimeMillis(), raw, line, emptyList()))
+                setStatus("جاهز")
+            }
+            matches.size > 1 -> {
+                val line = CallFlow.multiple(matches)
+                append("كينو: $line")
+                speaker.speak(line) {
+                    listenOnce(CallFlow.CONFIRM_MS, onHeard = { heard ->
+                        val pick = matches.firstOrNull { m ->
+                            LocalIntents.normalize(heard).contains(LocalIntents.normalize(m.name))
+                        }
+                        if (pick == null) cancelCall() else confirmAndDial(pick, raw)
+                    }, onSilence = { cancelCall() })
+                }
+            }
+            else -> confirmAndDial(matches.first(), raw)
+        }
+    }
+
+    private fun confirmAndDial(match: ContactMatch, raw: String) {
+        val line = CallFlow.announcement(match)
+        append("كينو: $line")
+        speaker.speak(line) {
+            listenOnce(CallFlow.CONFIRM_MS, onHeard = { heard ->
+                when {
+                    CallFlow.yes(heard) -> dial(match, raw)
+                    else -> cancelCall()
+                }
+            }, onSilence = { cancelCall() })
+        }
+    }
+
+    private fun dial(match: ContactMatch, raw: String) {
+        setStatus("بنفذ…")
+        val args = org.json.JSONObject()
+            .put("number", match.number)
+            .put("display", "${match.name} (${match.number})")
+        lifecycleScope.launch {
+            val res = withContext(Dispatchers.IO) { runner.execute("place_call", args, alreadyConfirmed = true) }
+            append((if (res.ok) "✓ " else "✗ ") + res.text)
+            say(res.spoken)
+            historyStore.add(
+                HistoryStore.Entry(System.currentTimeMillis(), raw, res.spoken, listOf("place_call ${match.number}"), res.outcome)
+            )
+            setStatus("جاهز")
+        }
+    }
+
+    private fun cancelCall() {
+        val line = CallFlow.cancelled()
+        append("كينو: $line")
+        say(line)
+        setStatus("جاهز")
+    }
+
+    /** One short listening turn: five seconds, then it gives up and cancels. */
+    private fun listenOnce(ms: Long, onHeard: (String) -> Unit, onSilence: () -> Unit) {
+        confirmDone = false
+        confirmJob?.cancel()
+        val v = VoiceInput(
+            this,
+            onReady = {},
+            onPartial = {},
+            onFinal = { text ->
+                if (!confirmDone) {
+                    confirmDone = true
+                    confirmJob?.cancel()
+                    voiceConfirm?.cancel()
+                    voiceConfirm = null
+                    onHeard(text)
+                }
+            },
+            onError = { _, _ -> },
+            onEnd = {}
+        )
+        voiceConfirm = v
+        v.start(settings.speechLang, preferOnDevice = true)
+        setStatus("بتسمع…")
+        confirmJob = lifecycleScope.launch {
+            delay(ms)
+            if (!confirmDone) {
+                confirmDone = true
+                voiceConfirm?.cancel()
+                voiceConfirm = null
+                onSilence()
+            }
+        }
+    }
+
     private fun stopListening() {
         voice.stopListening()
         setStatus("بفكر…")
@@ -350,6 +534,10 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
                 return true
             }
             is LocalResult.Act -> {
+                if (result.tool == "place_call" && result.args.optString("number").isBlank()) {
+                    startCallFlow(result.args.optString("name"), raw)
+                    return true
+                }
                 setStatus("بنفذ…")
                 StepBus.add(StepBus.Kind.TOOL, ToolSpecs.byName(result.tool)?.arabic ?: result.tool)
                 val res = runner.execute(result.tool, result.args)
@@ -396,7 +584,8 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
     private suspend fun runCloud(text: String): Boolean {
         setStatus("بفكر…")
         return try {
-            val reply = loop.run(text) { event ->
+            val extra = chipMode.systemExtra
+            val reply = loop.run(text, extra) { event ->
                 when (event) {
                     is AgentEvent.ToolStarted -> {
                         val arabic = ToolSpecs.byName(event.name)?.arabic ?: event.name
@@ -451,13 +640,65 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             refreshPending()
             false
         } finally {
+            chipMode = ChipMode.NORMAL
             setStatus("جاهز")
         }
     }
 
     // ---------------------------------------------------------------- chips + sheet
 
+    /** Model chips need the key and the network; say so in one sentence instead of doing nothing. */
+    private fun modelReady(): Boolean {
+        if (!Device.isOnline(this)) {
+            append("كينو: الحاجة دي محتاجة نت، ومفيش نت دلوقتي.")
+            say("محتاج نت للحاجة دي.")
+            return false
+        }
+        if (!settings.hasKey) {
+            append("كينو: الحاجة دي محتاجة مفتاح الموديل. ضيفه من الإعدادات.")
+            say("محتاج مفتاح الموديل، ضيفه من الإعدادات.")
+            return false
+        }
+        return true
+    }
+
     private fun bindChips() {
+        findViewById<MaterialButton>(R.id.chipCode).setOnClickListener {
+            if (!modelReady()) return@setOnClickListener
+            chipMode = ChipMode.CODE
+            askThen("إيه المسألة البرمجية؟", "اكتب الكود أو السؤال") { "ساعدني في البرمجة: $it" }
+        }
+        findViewById<MaterialButton>(R.id.chipData).setOnClickListener {
+            if (!modelReady()) return@setOnClickListener
+            chipMode = ChipMode.DATA
+            askThen("إيه اللي تحلله؟", "مثال: حلل أرقام المبيعات دي") { q ->
+                pendingDataQuestion = q
+                attachForAnalysis.launch(arrayOf("text/*", "application/json", "text/comma-separated-values", "image/*"))
+                ""
+            }
+        }
+        findViewById<MaterialButton>(R.id.chipThink).setOnClickListener {
+            if (!modelReady()) return@setOnClickListener
+            chipMode = ChipMode.THINK
+            askThen("تفكر في إيه؟", "اكتب السؤال") { "فكر خطوة خطوة: $it" }
+        }
+        findViewById<MaterialButton>(R.id.chipSearch).setOnClickListener {
+            if (!Device.isOnline(this)) {
+                append("كينو: البحث المباشر محتاج نت، ومفيش نت دلوقتي.")
+                say("البحث المباشر محتاج نت.")
+                return@setOnClickListener
+            }
+            askThen("أدور على إيه؟", "كلمة البحث") { q ->
+                lifecycleScope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        runner.execute("web_search", org.json.JSONObject().put("query", q))
+                    }
+                    append("كينو: " + result.spoken)
+                    say(result.spoken)
+                }
+                ""
+            }
+        }
         findViewById<MaterialButton>(R.id.chipCall).setOnClickListener {
             askThen("اتصال بمين؟", "الاسم أو الرقم") { "اتصل بـ $it" }
         }
@@ -469,6 +710,9 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         }
         findViewById<MaterialButton>(R.id.chipScreen).setOnClickListener {
             handleUtterance("اقرا الشاشه")
+        }
+        findViewById<MaterialButton>(R.id.chipAgent).setOnClickListener {
+            startActivity(Intent(this, AgentRunActivity::class.java))
         }
     }
 
@@ -635,10 +879,9 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
 
     // ---------------------------------------------------------------- ui
 
+    /** Everything the app says lands in the transcript as a real bubble, not a text blob. */
     private fun append(line: String) {
-        val current = log.text.toString()
-        val next = if (current.isBlank()) line else "$current\n$line"
-        log.text = next
+        ChatBubbles.append(this, chatList, thinkingRow, line)
         scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
     }
 
@@ -652,6 +895,10 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             else -> MicButton.State.IDLE
         }
         if (this::btnTalk.isInitialized) btnTalk.state = mic
+        if (this::thinkingRow.isInitialized) {
+            thinkingRow.visibility =
+                if (mic == MicButton.State.THINKING) View.VISIBLE else View.GONE
+        }
         status.setTextColor(
             ContextCompat.getColor(
                 this,

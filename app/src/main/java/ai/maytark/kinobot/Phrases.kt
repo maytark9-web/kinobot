@@ -25,6 +25,10 @@ object Phrases {
     const val ONE_MOMENT = "one_moment"
     const val ANYTHING_ELSE = "anything_else"
     const val DONE = "done"
+    const val CALL_FOUND = "call_found"
+    const val CALL_CANCELLED = "call_cancelled"
+    const val CALL_MULTI = "call_multi"
+    const val CALL_NO_NUMBER = "call_no_number"
 
     val TEXT: Map<String, String> = linkedMapOf(
         OK to "تمام",
@@ -39,7 +43,11 @@ object Phrases {
         MESSAGE_SENT to "الرسالة اتبعتت",
         ONE_MOMENT to "استنى لحظة",
         ANYTHING_ELSE to "في حاجة تانية؟",
-        DONE to "خلصت"
+        DONE to "خلصت",
+        CALL_FOUND to "لقيت الشخص ده. أتصل؟",
+        CALL_CANCELLED to "ألغيت",
+        CALL_MULTI to "في أكتر من واحد بنفس الاسم",
+        CALL_NO_NUMBER to "مفيش رقم بالاسم ده"
     )
 
     fun text(id: String): String = TEXT[id] ?: id

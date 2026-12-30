@@ -30,7 +30,7 @@ class LightScreensTest {
         val view = paparazzi.inflate<View>(R.layout.activity_main)
         view.findViewById<TextView>(R.id.badge).text = "محلي الأول • متصل • سحابة"
         view.findViewById<TextView>(R.id.status).text = "جاهز"
-        view.findViewById<TextView>(R.id.log).text = "أنت: نوّر الكشاف\n✓ الكشاف نور\nكينو: تمام، الكشاف شغال."
+        ChatBubbles.render(view.context, view, "أنت: نوّر الكشاف\n✓ الكشاف نور\nكينو: تمام، الكشاف شغال.")
         view.findViewById<MicButton>(R.id.btnTalk).state = MicButton.State.IDLE
         paparazzi.snapshot(view)
     }

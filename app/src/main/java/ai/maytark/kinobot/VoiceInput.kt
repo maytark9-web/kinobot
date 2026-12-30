@@ -22,7 +22,8 @@ class VoiceInput(
     private val onPartial: (String) -> Unit,
     private val onFinal: (String) -> Unit,
     private val onError: (Int, String) -> Unit,
-    private val onEnd: () -> Unit
+    private val onEnd: () -> Unit,
+    private val onRms: (Float) -> Unit = {}
 ) : RecognitionListener {
 
     private var recognizer: SpeechRecognizer? = null
@@ -113,7 +114,12 @@ class VoiceInput(
 
     override fun onBeginningOfSpeech() {}
 
-    override fun onRmsChanged(rmsdB: Float) {}
+    /** Real microphone loudness, mapped to 0..1 for the wave bars. */
+    override fun onRmsChanged(rmsdB: Float) {
+        if (!running) return
+        val level = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
+        onRms(level)
+    }
 
     override fun onBufferReceived(buffer: ByteArray?) {}
 
