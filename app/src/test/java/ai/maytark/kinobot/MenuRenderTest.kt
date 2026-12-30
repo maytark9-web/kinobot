@@ -66,6 +66,22 @@ class MenuRenderTest {
     }
 
     @Test
+    fun controlRestrictedArabic() {
+        paparazzi.unsafeUpdateConfig(device.copy(locale = "ar", nightMode = NightMode.NIGHT))
+        val view = paparazzi.inflate<View>(R.layout.activity_control)
+        view.findViewById<View>(R.id.fcRestrictedCard).visibility = View.VISIBLE
+        paparazzi.snapshot(view)
+    }
+
+    @Test
+    fun controlRestrictedEnglish() {
+        paparazzi.unsafeUpdateConfig(device.copy(locale = "en", nightMode = NightMode.NIGHT))
+        val view = paparazzi.inflate<View>(R.layout.activity_control)
+        view.findViewById<View>(R.id.fcRestrictedCard).visibility = View.VISIBLE
+        paparazzi.snapshot(view)
+    }
+
+    @Test
     fun settingsArabic() {
         paparazzi.unsafeUpdateConfig(device.copy(locale = "ar"))
         paparazzi.snapshot(paparazzi.inflate<View>(R.layout.activity_settings))

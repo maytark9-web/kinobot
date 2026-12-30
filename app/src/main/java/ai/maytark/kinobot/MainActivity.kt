@@ -68,6 +68,8 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
     private var pendingWakeStart = false
     private var chipMode: ChipMode = ChipMode.NORMAL
     private var pendingDataQuestion: String? = null
+    private var autoSendJob: Job? = null
+    private var pendingHeard: String = ""
     private lateinit var chatStore: ChatStore
     private lateinit var welcomeCard: View
     private var actionRow: View? = null
@@ -205,7 +207,10 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         voice = VoiceInput(
             this,
             onReady = { setStatus(getString(R.string.ma_listening)) },
-            onPartial = { setStatus(getString(R.string.ma_listening_text, it)) },
+            onPartial = { partial ->
+                setStatus(getString(R.string.ma_listening_text, partial))
+                if (partial.isNotBlank()) armAutoSend(partial)
+            },
             onFinal = { text ->
                 setStatus(getString(R.string.ma_thinking))
                 StepBus.finish()
@@ -231,7 +236,9 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             onEnd = {}
         )
 
-        btnTalk.setOnClickListener { toggleListening() }
+        btnTalk.setOnClickListener {
+            if (!cancelAutoSend()) toggleListening()
+        }
         btnTalk.onHold = { startContinuousMode() }
 
         btnSend.setOnClickListener { sendTyped() }
@@ -486,6 +493,47 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
                 onSilence()
             }
         }
+    }
+
+    /**
+     * Three seconds of silence sends what he said, with the ring on the mic showing the wait.
+     * A tap during the wait cancels instead of sending.
+     */
+    private fun armAutoSend(text: String) {
+        pendingHeard = text
+        autoSendJob?.cancel()
+        autoSendJob = lifecycleScope.launch {
+            for (tenths in 30 downTo 1) {
+                btnTalk.countdown = tenths / 30f
+                if (tenths % 10 == 0) {
+                    setStatus(getString(R.string.ma_sending_in, tenths / 10))
+                }
+                delay(100)
+            }
+            btnTalk.countdown = null
+            val said = pendingHeard.trim()
+            pendingHeard = ""
+            if (said.isBlank()) {
+                val line = getString(R.string.ma_didnt_hear)
+                append(getString(R.string.ma_bubble_bot_prefix) + " " + line)
+                say(line)
+                setStatus(getString(R.string.ma_ready))
+                return@launch
+            }
+            voice.stopListening()
+            handleUtterance(said)
+        }
+    }
+
+    /** Tapping during the countdown cancels the send. */
+    private fun cancelAutoSend(): Boolean {
+        val job = autoSendJob ?: return false
+        if (!job.isActive) return false
+        job.cancel()
+        autoSendJob = null
+        pendingHeard = ""
+        btnTalk.countdown = null
+        return true
     }
 
     private fun stopListening() {

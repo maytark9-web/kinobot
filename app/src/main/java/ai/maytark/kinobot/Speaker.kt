@@ -11,6 +11,8 @@ import java.util.Locale
  */
 class Speaker(context: Context) {
 
+    private val ctx: Context = context.applicationContext
+
     private val appContext = context.applicationContext
     private var tts: TextToSpeech? = null
     private var player: android.media.MediaPlayer? = null
@@ -50,7 +52,7 @@ class Speaker(context: Context) {
                     queuedDone = null
                     if (q != null) speak(q, done)
                 } else {
-                    lastError = "محرك الصوت مش متاح على الجهاز"
+                    lastError = ctx.getString(R.string.spk_engine_missing)
                 }
             }
             focus.onLost = {
@@ -75,7 +77,7 @@ class Speaker(context: Context) {
                 }
             })
         } catch (t: Throwable) {
-            lastError = "محرك الصوت وقع: ${t.message}"
+            lastError = ctx.getString(R.string.spk_engine_crashed, t.message.toString())
         }
     }
 
@@ -96,9 +98,9 @@ class Speaker(context: Context) {
 
     /** The voice actually in use, for the settings screen to show honestly. */
     fun currentVoiceLabel(): String {
-        val v = tts?.voice ?: return "صوت الجهاز الافتراضي"
+        val v = tts?.voice ?: return ctx.getString(R.string.spk_default_voice)
         val n = v.name ?: ""
-        return if (n.isBlank()) "صوت الجهاز الافتراضي" else n
+        return if (n.isBlank()) ctx.getString(R.string.spk_default_voice) else n
     }
 
     private fun applyVoice() {
@@ -231,7 +233,7 @@ class Speaker(context: Context) {
         try {
             t.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
         } catch (e: Throwable) {
-            lastError = "الصوت مش راضي ينطق: ${e.message}"
+            lastError = ctx.getString(R.string.spk_speak_failed, e.message.toString())
             finished(id)
         }
     }

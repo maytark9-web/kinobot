@@ -606,4 +606,29 @@
     <string name="ma_open_control">افتح تحكم كامل</string>
     <string name="tr_069b">فتحت محادثة واتساب بالرسالة، ودوست إرسال. راجع المحادثة تتأكد إنها اتبعتت.</string>
     <string name="tr_070b">دوست إرسال في واتساب</string>
+    <string name="vs_ms">%.0f مللي ثانية</string>
+    <string name="vs_first_speech">أول نطق بالموديل: %1$s
+</string>
+    <string name="vs_clips">حزمة الأصوات: %1$d مقطع
+</string>
+    <string name="vs_neural">صوت الموديل العصبي: %1$s — %2$s
+</string>
+    <string name="vs_not_measured">لسه متقاسش على التليفون</string>
+    <string name="vs_fallback_note">لما المقطع أو الموديل مش موجود، كينو بينطق بصوت الجهاز نفسه.</string>
+    <string name="vs_loaded">محمّل</string>
+    <string name="vs_not_loaded">مش محمّل</string>
+    <string name="vs_missing">مش موجود</string>
+    <string name="vs_present">موجود</string>
+    <string name="sp_ms">%1$dم.ث</string>
+    <string name="sp_min_sec">%1$dد %2$dث</string>
+    <string name="sp_sec_frac">%1$s.%2$sث</string>
+    <string name="sp_sec">%1$sث</string>
+    <string name="sp_no_steps">لسه مفيش خطوات. أول ما تكلم كينو، هتشوف هنا هو بيعمل إيه.</string>
+    <string name="spk_speak_failed">الصوت مش راضي ينطق: %1$s</string>
+    <string name="spk_default_voice">صوت الجهاز الافتراضي</string>
+    <string name="spk_engine_missing">محرك الصوت مش متاح على الجهاز</string>
+    <string name="spk_engine_crashed">محرك الصوت وقع: %1$s</string>
+    <string name="fc_restricted_title">أندرويد بيقفل «تحكم كامل» للتطبيقات اللي مش من المتجر</string>
+    <string name="fc_restricted_body">لو ظهرت «الإعداد محظور» وانت بتشغل خدمة كينو، ده حظر أندرويد مش مشكلة في التطبيق. المسار: الإعدادات ← التطبيقات ← إدارة التطبيقات ← Kino Bot ← النقط الثلاث فوق ← «السماح بالإعدادات المقيدة». بعدها ارجع هنا ودوس الزرار اللي تحت وشغل الخدمة.</string>
+    <string name="ma_sending_in">هبعت بعد %1$d…</string>
 </resources>

@@ -580,4 +580,29 @@ Continue?</string>
     <string name="ma_open_control">Open full control</string>
     <string name="tr_069b">Opened the WhatsApp chat with the message and tapped send. Check the chat to be sure it went.</string>
     <string name="tr_070b">Tapped send in WhatsApp</string>
+    <string name="vs_ms">%.0f ms</string>
+    <string name="vs_first_speech">First speech from the model: %1$s
+</string>
+    <string name="vs_clips">Voice pack: %1$d clips
+</string>
+    <string name="vs_neural">Neural model voice: %1$s — %2$s
+</string>
+    <string name="vs_not_measured">Not measured on this phone yet</string>
+    <string name="vs_fallback_note">When the clip or the model is missing, Kino speaks with the phone\'s own voice.</string>
+    <string name="vs_loaded">Loaded</string>
+    <string name="vs_not_loaded">Not loaded</string>
+    <string name="vs_missing">Missing</string>
+    <string name="vs_present">Present</string>
+    <string name="sp_ms">%1$ds</string>
+    <string name="sp_min_sec">%1$dm %2$ds</string>
+    <string name="sp_sec_frac">%1$s.%2$ss</string>
+    <string name="sp_sec">%1$ss</string>
+    <string name="sp_no_steps">No steps yet. Once you talk to Kino you will see what it is doing here.</string>
+    <string name="spk_speak_failed">The voice will not speak: %1$s</string>
+    <string name="spk_default_voice">The phone\'s default voice</string>
+    <string name="spk_engine_missing">The speech engine is not available on this phone</string>
+    <string name="spk_engine_crashed">The speech engine crashed: %1$s</string>
+    <string name="fc_restricted_title">Android blocks full control for apps installed outside the store</string>
+    <string name="fc_restricted_body">If you see «setting blocked» while enabling Kino\'s service, that is Android\'s restriction, not a fault in the app. Path: Settings, Apps, Manage apps, Kino Bot, the three-dot menu at the top, Allow restricted settings. Then come back here, tap the button below and turn the service on.</string>
+    <string name="ma_sending_in">Sending in %1$d…</string>
 </resources>

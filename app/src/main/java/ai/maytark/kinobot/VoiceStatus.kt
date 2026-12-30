@@ -30,7 +30,7 @@ object VoiceStatus {
         return dir.isDirectory && (dir.listFiles()?.any { it.name.endsWith(".onnx") } == true)
     }
 
-    fun modelLoaded(loaded: Boolean): String = if (loaded) "محمّل" else "مش محمّل"
+    fun modelLoaded(context: Context, loaded: Boolean): String = if (loaded) context.getString(R.string.vs_loaded) else context.getString(R.string.vs_not_loaded)
 
     fun lastLatency(context: Context): Long {
         val prefs = context.getSharedPreferences("kino_voice", Context.MODE_PRIVATE)
@@ -45,15 +45,15 @@ object VoiceStatus {
     /** One Arabic paragraph, the way the settings screen shows it. */
     fun line(context: Context, settings: Settings, loaded: Boolean = false): String {
         val clips = packClipCount(context)
-        val model = if (modelPresent(context)) "موجود" else "مش موجود"
+        val model = if (modelPresent(context)) context.getString(R.string.vs_present) else context.getString(R.string.vs_missing)
         val latency = lastLatency(context)
-        val measured = if (latency > 0) String.format(Locale.US, "%.0f مللي ثانية", latency.toFloat())
-        else "لسه متقاسش على التليفون"
+        val measured = if (latency > 0) String.format(Locale.US, context.getString(R.string.vs_ms), latency.toFloat())
+        else context.getString(R.string.vs_not_measured)
         return buildString {
-            append("حزمة الأصوات: $clips مقطع\n")
-            append("صوت الموديل العصبي: $model — ${modelLoaded(loaded)}\n")
-            append("أول نطق بالموديل: $measured\n")
-            append("لما المقطع أو الموديل مش موجود، كينو بينطق بصوت الجهاز نفسه.")
+            append(context.getString(R.string.vs_clips, clips))
+            append(context.getString(R.string.vs_neural, model, modelLoaded(context, loaded)))
+            append(context.getString(R.string.vs_first_speech, measured))
+            append(context.getString(R.string.vs_fallback_note))
         }
     }
 }

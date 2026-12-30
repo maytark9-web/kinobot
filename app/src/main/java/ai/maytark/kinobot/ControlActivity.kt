@@ -130,6 +130,8 @@ class ControlActivity : AppCompatActivity() {
             )
         )
         val serviceOn = ControlStatus.serviceEnabled(this)
+        findViewById<android.view.View>(R.id.fcRestrictedCard)?.visibility =
+            if (serviceOn) android.view.View.GONE else android.view.View.VISIBLE
         if (!serviceOn && store.masterEnabled) {
             // The system switched the service off (or he did). Do not keep claiming control.
             store.masterEnabled = false

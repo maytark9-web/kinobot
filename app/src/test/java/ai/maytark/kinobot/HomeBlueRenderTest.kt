@@ -53,6 +53,21 @@ class HomeBlueRenderTest {
     }
 
     @Test
+    fun homeCountdown() {
+        val view = home()
+        view.findViewById<TextView>(R.id.status).text = view.context.getString(R.string.ma_sending_in, 2)
+        val mic = view.findViewById<MicButton>(R.id.btnTalk)
+        mic.state = MicButton.State.LISTENING
+        mic.phase = 0.4f
+        mic.amplitude = 0.7f
+        mic.elapsedForRender = 4000L
+        mic.expansionForRender = 1f
+        mic.seedBarsForRender(0.7f)
+        mic.countdown = 0.66f
+        paparazzi.snapshot(view)
+    }
+
+    @Test
     fun homeListening() {
         val view = home()
         view.findViewById<TextView>(R.id.status).text = "بتسمع…"

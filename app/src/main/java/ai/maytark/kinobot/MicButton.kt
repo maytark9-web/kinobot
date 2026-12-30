@@ -61,6 +61,13 @@ class MicButton @JvmOverloads constructor(
             invalidate()
         }
 
+    /** 0..1 while a send is counting down; drawn as a ring so he can see it is about to go. */
+    var countdown: Float? = null
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     /** Set for a still frame (renders): the expansion the real animation would have reached. */
     var expansionForRender: Float? = null
 
@@ -233,6 +240,18 @@ class MicButton @JvmOverloads constructor(
         )
         val radius = h / 2f
         canvas.drawRoundRect(pill, radius, radius, fill)
+
+        countdown?.let { left ->
+            val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = dp(3f)
+                strokeCap = Paint.Cap.ROUND
+                color = ink
+            }
+            val inset = dp(4f)
+            val rect = RectF(pill.left + inset, pill.top + inset, pill.right - inset, pill.bottom - inset)
+            canvas.drawArc(rect, -90f, 360f * left.coerceIn(0f, 1f), false, ring)
+        }
 
         when (state) {
             State.IDLE -> drawMic(canvas, cx, cy, h)

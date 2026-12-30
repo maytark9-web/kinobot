@@ -18,7 +18,7 @@ object StepPanel {
             val empty = TextView(context)
             empty.setTextAppearance(R.style.Text_Kino_Caption)
             empty.setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
-            empty.text = "لسه مفيش خطوات. أول ما تكلم كينو، هتشوف هنا هو بيعمل إيه."
+            empty.text = context.getString(R.string.sp_no_steps)
             container.addView(empty)
             return
         }
@@ -61,24 +61,24 @@ object StepPanel {
                     if (step.running()) R.color.accent else R.color.text_secondary
                 )
             )
-            time.text = elapsed(step.elapsedMs(now))
+            time.text = elapsed(context, step.elapsedMs(now))
             row.addView(time)
 
             container.addView(row)
         }
     }
 
-    fun elapsed(ms: Long): String {
-        if (ms < 1000) return "${ms}م.ث"
+    fun elapsed(context: Context, ms: Long): String {
+        if (ms < 1000) return context.getString(R.string.sp_ms, ms)
         val tenths = (ms + 50) / 100
         val seconds = tenths / 10
         if (seconds < 60) {
             val frac = tenths % 10
-            return if (frac == 0L) "${seconds}ث" else "${seconds}.${frac}ث"
+            return if (frac == 0L) context.getString(R.string.sp_sec, seconds) else context.getString(R.string.sp_sec_frac, seconds, frac)
         }
         val m = seconds / 60
         val s = seconds % 60
-        return "${m}د ${s}ث"
+        return context.getString(R.string.sp_min_sec, m, s)
     }
 
     private fun colour(step: StepBus.Step): Int = when (step.kind) {

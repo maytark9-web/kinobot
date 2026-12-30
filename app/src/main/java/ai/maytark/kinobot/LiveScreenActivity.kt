@@ -94,7 +94,7 @@ class LiveScreenActivity : AppCompatActivity() {
                 )
                 if (running && frame != null) {
                     caption.text = "دقة اللقطة: ${ScreenFrames.lastWidth}×${ScreenFrames.lastHeight} • آخر لقطة: " +
-                        StepPanel.elapsed(ScreenFrames.ageMs()) + " فاتت"
+                        StepPanel.elapsed(this@LiveScreenActivity, ScreenFrames.ageMs()) + " فاتت"
                 }
                 delay(500)
             }
