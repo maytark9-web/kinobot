@@ -19,7 +19,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:maxLines="1"
-            android:text="تحكم كامل" />
+            android:text="@string/sh_full_control" />
     </LinearLayout>
 
     <TextView
@@ -30,7 +30,7 @@
         android:paddingStart="20dp"
         android:paddingEnd="20dp"
         android:paddingBottom="8dp"
-        android:text="خدمة التحكم مقفولة في إعدادات أندرويد" />
+        android:text="@string/ct_service_off" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -56,25 +56,25 @@
                 <TextView style="@style/KinoSectionLabel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="قبل ما تفتحه — اسمع الكلام ده" />
+                    android:text="@string/ct_warning_title" />
 
                 <TextView style="@style/Text.Kino.Body"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="خدمة الإتاحة في أندرويد بتخلي كينو يقدر يقرا كل حاجة على الشاشة، يدوس في أي مكان، ويكتب في أي خانة — بما في ذلك جوه تطبيق البنك." />
+                    android:text="@string/ct_a11y_body" />
 
                 <TextView style="@style/Text.Kino.Body"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="الحاجات اللي هتقفلها تحت، كينو بيمنع نفسه منها بكوده هو — مش أندرويد اللي بيمنعها. يعني الحماية في إيد الكود مش في إيد النظام." />
+                    android:text="@string/ct_exclusions_body" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="كل ضغطة بتتسجل، وأي حاجة ممنوعة بترجع «مرفوض» ومعاها السبب. الزرار الأحمر بيوقف كل حاجة في نفس اللحظة." />
+                    android:text="@string/ct_warning_body" />
             </LinearLayout>
 
             <!-- المفتاح -->
@@ -86,14 +86,14 @@
                 <TextView style="@style/KinoSectionLabel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="المفتاح" />
+                    android:text="@string/ct_section_key" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/swMaster"
                     style="@style/KinoSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="أفعّل التحكم الكامل" />
+                    android:text="@string/ct_enable" />
 
                 <TextView
                     android:id="@+id/tvServiceNote"
@@ -101,7 +101,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="لسه محتاج تفعّل خدمة كينو من إعدادات الإتاحة في أندرويد." />
+                    android:text="@string/ct_need_service" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnOpenSystem"
@@ -110,7 +110,7 @@
                     android:layout_height="48dp"
                     android:layout_marginTop="12dp"
                     android:minHeight="48dp"
-                    android:text="افتح إعدادات الإتاحة"
+                    android:text="@string/ct_open_a11y"
                     android:textSize="14sp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -120,7 +120,7 @@
                     android:layout_height="56dp"
                     android:layout_marginTop="12dp"
                     android:backgroundTint="@color/danger"
-                    android:text="اقفل التحكم فورًا"
+                    android:text="@string/ct_kill"
                     android:textColor="@color/white" />
             </LinearLayout>
 
@@ -133,13 +133,13 @@
                 <TextView style="@style/KinoSectionLabel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="الحاجات اللي كينو ما يقدرش يستخدمها" />
+                    android:text="@string/ct_exclusions_title" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="كلها مقفولة من الأول. شيل العلامة من اللي توافق عليه." />
+                    android:text="@string/ct_defaults_note" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/swBanks"
@@ -147,12 +147,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="البنوك والمدفوعات" />
+                    android:text="@string/ct_section_banks" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="أي تطبيق بنك أو محفظة أو دفع. ممنوع تمامًا." />
+                    android:text="@string/ct_banks" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/swPhotos"
@@ -160,12 +160,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="الصور والملفات" />
+                    android:text="@string/ct_section_photos" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="معرض الصور ومدير الملفات." />
+                    android:text="@string/ct_section_gallery" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/swCamera"
@@ -173,12 +173,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="الكاميرا" />
+                    android:text="@string/ct_camera" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="تطبيق الكاميرا والتصوير." />
+                    android:text="@string/ct_camera_note" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/swContacts"
@@ -186,12 +186,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="رسائل لأشخاص معيّنين" />
+                    android:text="@string/ct_section_messages" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="مش هيبعتلهم ولا هيكلمهم." />
+                    android:text="@string/ct_messages_note" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnPickContact"
@@ -200,7 +200,7 @@
                     android:layout_height="48dp"
                     android:layout_marginTop="8dp"
                     android:minHeight="48dp"
-                    android:text="اختار الأشخاص"
+                    android:text="@string/ct_pick_people"
                     android:textSize="14sp" />
 
                 <TextView
@@ -209,7 +209,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="مفيش أشخاص متحددين." />
+                    android:text="@string/ct_no_people" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/swApps"
@@ -217,12 +217,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="تطبيقات معيّنة" />
+                    android:text="@string/ct_section_apps" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="التطبيقات اللي تختاريها بالاسم." />
+                    android:text="@string/ct_apps_note" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnPickApps"
@@ -231,7 +231,7 @@
                     android:layout_height="48dp"
                     android:layout_marginTop="8dp"
                     android:minHeight="48dp"
-                    android:text="اختار التطبيقات"
+                    android:text="@string/ct_pick_apps"
                     android:textSize="14sp" />
 
                 <TextView
@@ -240,7 +240,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="مفيش تطبيقات متحددة." />
+                    android:text="@string/ct_no_apps" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/swMoney"
@@ -248,12 +248,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="أي حاجة فيها فلوس" />
+                    android:text="@string/ct_money" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="أي شاشة فيها مبلغ أو تحويل أو دفع." />
+                    android:text="@string/ct_money_note" />
             </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
@@ -261,7 +261,7 @@
                 style="@style/KinoButton.Primary"
                 android:layout_width="match_parent"
                 android:layout_height="56dp"
-                android:text="حفظ" />
+                android:text="@string/ct_save" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

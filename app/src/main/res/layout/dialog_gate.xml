@@ -20,7 +20,7 @@
             style="@style/Text.Kino.Title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="محتاج إذنك"
+            android:text="@string/gt_title"
             android:textColor="@color/gate" />
 
         <TextView
@@ -45,7 +45,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="لو لغيت، كينو مش هيحاول تاني." />
+            android:text="@string/gt_note" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -59,7 +59,7 @@
                 android:layout_width="0dp"
                 android:layout_height="56dp"
                 android:layout_weight="1"
-                android:text="إلغاء" />
+                android:text="@string/gt_cancel" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnGateAllow"
@@ -68,7 +68,7 @@
                 android:layout_height="56dp"
                 android:layout_marginStart="12dp"
                 android:layout_weight="1"
-                android:text="موافق" />
+                android:text="@string/gt_ok" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

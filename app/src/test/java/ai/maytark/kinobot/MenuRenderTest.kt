@@ -38,13 +38,22 @@ class MenuRenderTest {
         if (withPhoto) {
             menu.findViewById<View>(R.id.menuResetAvatar).visibility = View.VISIBLE
         }
+        // Measure first so the panel can sit exactly where the runtime puts it: just under
+        // the whole header, not under the avatar (which would cover the status line).
+        val dm = menu.context.resources.displayMetrics.density
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(root.context.resources.displayMetrics.widthPixels, View.MeasureSpec.EXACTLY)
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(root.context.resources.displayMetrics.heightPixels, View.MeasureSpec.AT_MOST)
+        root.measure(widthSpec, heightSpec)
+        root.layout(0, 0, root.measuredWidth, root.measuredHeight)
+        val header = root.findViewById<View>(R.id.headerBar)
+        val headerBottom = if (header != null) header.bottom else (dm * 80).toInt()
         val lp = FrameLayout.LayoutParams(
-            (menu.context.resources.displayMetrics.density * 248).toInt(),
+            (dm * 248).toInt(),
             FrameLayout.LayoutParams.WRAP_CONTENT
         ).apply {
             gravity = Gravity.TOP or Gravity.LEFT
-            topMargin = (menu.context.resources.displayMetrics.density * 62).toInt()
-            leftMargin = (menu.context.resources.displayMetrics.density * 12).toInt()
+            topMargin = headerBottom + (dm * 2).toInt()
+            leftMargin = (dm * 8).toInt()
         }
         (root as FrameLayout).addView(menu, lp)
         return root
@@ -54,6 +63,18 @@ class MenuRenderTest {
     fun menuArabic() {
         paparazzi.unsafeUpdateConfig(device.copy(locale = "ar"))
         paparazzi.snapshot(compose())
+    }
+
+    @Test
+    fun settingsArabic() {
+        paparazzi.unsafeUpdateConfig(device.copy(locale = "ar"))
+        paparazzi.snapshot(paparazzi.inflate<View>(R.layout.activity_settings))
+    }
+
+    @Test
+    fun settingsEnglish() {
+        paparazzi.unsafeUpdateConfig(device.copy(locale = "en"))
+        paparazzi.snapshot(paparazzi.inflate<View>(R.layout.activity_settings))
     }
 
     @Test

@@ -20,14 +20,14 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="الإعدادات" />
+            android:text="@string/stg_title" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnTheme"
             style="@style/KinoButton.Text"
             android:layout_width="wrap_content"
             android:layout_height="40dp"
-            android:text="فاتح" />
+            android:text="@string/stg_on" />
     </LinearLayout>
 
     <ScrollView
@@ -55,12 +55,12 @@
                 <TextView style="@style/KinoSectionLabel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="تحكم كامل" />
+                    android:text="@string/stg_full_control" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="كينو يقرا الشاشة ويدوس ويكتب في أي تطبيق — ما عدا الحاجات اللي تقفلها بنفسك." />
+                    android:text="@string/stg_control_body" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnControl"
@@ -68,7 +68,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="56dp"
                     android:layout_marginTop="12dp"
-                    android:text="تحكم كامل" />
+                    android:text="@string/stg_full_control" />
 
                 <TextView
                     android:id="@+id/tvControlState"
@@ -76,7 +76,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="خدمة التحكم مقفولة في إعدادات أندرويد" />
+                    android:text="@string/stg_control_state_default" />
             </LinearLayout>
 
             <!-- ================================================= الاتصال -->
@@ -88,12 +88,12 @@
                 <TextView style="@style/KinoSectionLabel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="الاتصال" />
+                    android:text="@string/stg_section_connection" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="العنوان" />
+                    android:text="@string/stg_base_url" />
 
                 <EditText
                     android:id="@+id/edBaseUrl"
@@ -109,7 +109,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="المفتاح" />
+                    android:text="@string/stg_api_key" />
 
                 <EditText
                     android:id="@+id/edApiKey"
@@ -125,7 +125,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="الموديل" />
+                    android:text="@string/stg_model" />
 
                 <EditText
                     android:id="@+id/edModel"
@@ -144,7 +144,7 @@
                     android:layout_height="48dp"
                     android:layout_marginTop="16dp"
                     android:minHeight="48dp"
-                    android:text="جرّب الاتصال"
+                    android:text="@string/stg_test_connection"
                     android:textSize="14sp" />
 
                 <TextView
@@ -164,19 +164,19 @@
                 <TextView style="@style/KinoSectionLabel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="الصوت" />
+                    android:text="@string/stg_section_voice" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/swVoice"
                     style="@style/KinoSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="رد صوتي" />
+                    android:text="@string/stg_voice_reply" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="كينو بيتكلم غير لما تقفله — ساعتها بيرد كتابة بس." />
+                    android:text="@string/stg_voice_reply_note" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/swLocalOnly"
@@ -184,12 +184,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="من غير نت خالص" />
+                    android:text="@string/stg_local_only" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="عمره ما يتصل بالنت. الأوامر المحلية بس اللي هتشتغل." />
+                    android:text="@string/stg_local_only_note" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/swOnDevice"
@@ -197,12 +197,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="موديل على الجهاز" />
+                    android:text="@string/stg_device_model" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="فاضي في النسخة دي — نقطة الربط موجودة." />
+                    android:text="@string/stg_empty_placeholder" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/swAlwaysArabic"
@@ -210,18 +210,18 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="دائماً كلّمني عربي" />
+                    android:text="@string/stg_always_arabic" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="لو الموديل رد بلغة تانية، كينو بيترجمه لعربي قبل ما يقوله." />
+                    android:text="@string/stg_always_arabic_note" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="لغة الكلام" />
+                    android:text="@string/stg_speech_lang" />
 
                 <EditText
                     android:id="@+id/edLang"
@@ -239,7 +239,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="52dp"
                     android:layout_marginTop="10dp"
-                    android:text="الصوت: اختار صوت الجهاز والسرعة"
+                    android:text="@string/stg_pick_voice"
                     android:textSize="15sp" />
             </LinearLayout>
 
@@ -252,19 +252,19 @@
                 <TextView style="@style/KinoSectionLabel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="كلمة التنبيه" />
+                    android:text="@string/stg_wake_section" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/swWake"
                     style="@style/KinoSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="اسمع اسم كينو" />
+                    android:text="@string/stg_wake_switch" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="ساكت تماماً لحد ما يسمع الاسم، وبعدين يفتح المايك للامر." />
+                    android:text="@string/stg_wake_note" />
 
                 <TextView
                     android:id="@+id/tvWakeEngineInfo"
@@ -284,7 +284,7 @@
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="أحسن في الزحمة وأقل بطارية، ومحتاج AccessKey. لو مقفول بيشتغل Vosk." />
+                    android:text="@string/stg_porcupine_note" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/swWakeChime"
@@ -292,7 +292,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="نغمة قصيرة لما يسمع الاسم" />
+                    android:text="@string/stg_wake_chime" />
 
                 <EditText
                     android:id="@+id/edPorcupineKey"
@@ -310,7 +310,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="56dp"
                     android:layout_marginTop="8dp"
-                    android:hint="كينو, kino"
+                    android:hint="@string/stg_wake_words"
                     android:importantForAutofill="no"
                     android:inputType="text" />
 
@@ -339,20 +339,20 @@
                 <TextView style="@style/KinoSectionLabel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="الخصوصية" />
+                    android:text="@string/stg_section_privacy" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/swPauseScreenOff"
                     style="@style/KinoSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="وقف السماع والشاشة مقفولة" />
+                    android:text="@string/stg_pause_screen_off" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="وقف السماع لو البطارية أقل من" />
+                    android:text="@string/stg_battery_floor" />
 
                 <EditText
                     android:id="@+id/edBatteryFloor"
@@ -378,14 +378,14 @@
                     android:layout_height="48dp"
                     android:layout_marginTop="8dp"
                     android:minHeight="48dp"
-                    android:text="نزّل موديل Vosk"
+                    android:text="@string/stg_download_model"
                     android:textSize="14sp" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="كل حاجة بتتخزن على التليفون: السجل والملاحظات والأوامر المعلقة. مفتاح الـ API مشفّر ومش بيتكتب في أي لوج. مفيش اسمح دايمًا — كل أمر حساس بيسأل." />
+                    android:text="@string/stg_privacy_body" />
             </LinearLayout>
 
             <!-- =============================================== الشاشة -->
@@ -397,14 +397,14 @@
                 <TextView style="@style/KinoSectionLabel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="الشاشة" />
+                    android:text="@string/stg_section_screen" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/swOcrLive"
                     style="@style/KinoSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="اقرا الشاشة واللايف مفتوح" />
+                    android:text="@string/stg_ocr_live" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/swVision"
@@ -412,19 +412,19 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="اسمح تبعت لقطة شاشة للموديل" />
+                    android:text="@string/stg_vision_frame" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="مقفول افتراضيًا. لما يتفتح، الصورة نفسها بتسيب التليفون، وكل مرة بتسألك الأول. غير كده اللقطات بتفضل على التليفون وبتتمسح بعد القراءة." />
+                    android:text="@string/stg_vision_note" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="ثواني السكوت بعد الرد قبل ما يسمع تاني (١.٥ – ٢)" />
+                    android:text="@string/stg_cooldown_hint" />
 
                 <EditText
                     android:id="@+id/edCooldown"
@@ -446,12 +446,12 @@
                 <TextView style="@style/KinoSectionLabel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="قواعد الغلطات" />
+                    android:text="@string/stg_misfire_rules" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="كل قاعدة اتعملت من «ده مش اللي قصدته». دوس حذف على اللي مش عايزها." />
+                    android:text="@string/stg_misfire_body" />
 
                 <LinearLayout
                     android:id="@+id/rulesList"
@@ -470,12 +470,12 @@
                 <TextView style="@style/KinoSectionLabel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="نسخة احتياطية" />
+                    android:text="@string/stg_backup_section" />
 
                 <TextView style="@style/Text.Kino.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="ملف JSON واحد فيه السجل والملاحظات والغلطات والقواعد والإعدادات. مفاتيح الـ API مش جوّاه." />
+                    android:text="@string/stg_backup_body" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnExport"
@@ -484,7 +484,7 @@
                     android:layout_height="48dp"
                     android:layout_marginTop="12dp"
                     android:minHeight="48dp"
-                    android:text="صدّر نسخة"
+                    android:text="@string/stg_export_backup"
                     android:textSize="14sp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -494,7 +494,7 @@
                     android:layout_height="48dp"
                     android:layout_marginTop="8dp"
                     android:minHeight="48dp"
-                    android:text="استورد نسخة"
+                    android:text="@string/stg_import_backup"
                     android:textSize="14sp" />
 
                 <TextView
@@ -511,7 +511,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="56dp"
                 android:layout_marginTop="8dp"
-                android:text="حفظ" />
+                android:text="@string/stg_save" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

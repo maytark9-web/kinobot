@@ -31,7 +31,7 @@
                 android:gravity="center"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
-                android:text="منشئ AI"
+                android:text="@string/pf_creator"
                 android:textColor="@color/mf_offwhite"
                 android:textSize="13sp" />
 
@@ -49,7 +49,7 @@
                     android:id="@+id/tvProfileName"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="كينو بوت"
+                    android:text="@string/pf_brand"
                     android:textColor="@color/mf_offwhite"
                     android:textSize="30sp"
                     android:textStyle="bold" />
@@ -79,7 +79,7 @@
                 android:layout_weight="1"
                 android:background="@drawable/bg_mf_lime"
                 android:gravity="center"
-                android:text="الملف"
+                android:text="@string/pf_profile"
                 android:textColor="@color/mf_black"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -91,7 +91,7 @@
                 android:layout_weight="1"
                 android:background="@drawable/bg_mf_outline"
                 android:gravity="center"
-                android:text="الإحصاءات"
+                android:text="@string/pf_stats"
                 android:textColor="@color/mf_text_on_dark"
                 android:textSize="15sp" />
         </LinearLayout>
@@ -121,7 +121,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="متابعين"
+                    android:text="@string/pf_followers"
                     android:textColor="@color/mf_grey_light"
                     android:textSize="13sp" />
             </LinearLayout>
@@ -143,7 +143,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="أتابع"
+                    android:text="@string/pf_following"
                     android:textColor="@color/mf_grey_light"
                     android:textSize="13sp" />
             </LinearLayout>
@@ -162,7 +162,7 @@
                 android:layout_width="0dp"
                 android:layout_height="52dp"
                 android:layout_weight="1"
-                android:text="متابعة" />
+                android:text="@string/pf_follow" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnMessage"
@@ -171,7 +171,7 @@
                 android:layout_height="52dp"
                 android:layout_marginStart="16dp"
                 android:layout_weight="1"
-                android:text="رسائل" />
+                android:text="@string/pf_messages" />
         </LinearLayout>
 
         <!-- content cards -->
@@ -192,7 +192,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="آخر محادثة"
+                    android:text="@string/pf_last_chat"
                     android:textColor="@color/mf_offwhite"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -201,7 +201,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="لسه مفيش محادثات محفوظة"
+                    android:text="@string/pf_no_chats"
                     android:textColor="@color/mf_grey_light"
                     android:textSize="14sp" />
             </LinearLayout>
@@ -218,7 +218,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="المهام"
+                    android:text="@string/pf_tasks"
                     android:textColor="@color/mf_offwhite"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -227,7 +227,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="مفيش مهام متكررة متسجلة"
+                    android:text="@string/pf_no_tasks"
                     android:textColor="@color/mf_grey_light"
                     android:textSize="14sp" />
             </LinearLayout>
@@ -239,14 +239,14 @@
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:layout_marginTop="24dp"
-            android:text="الخطة" />
+            android:text="@string/pf_plan" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:gravity="center"
-            android:text="كل اللي هنا على التليفون. تقدر تمسحه في أي وقت."
+            android:text="@string/pf_local_note"
             android:textColor="@color/mf_grey_mid"
             android:textSize="12sp" />
     </LinearLayout>

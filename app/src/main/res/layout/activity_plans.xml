@@ -24,7 +24,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="اختار خطتك"
+                android:text="@string/pl_choose"
                 android:textColor="@color/mf_offwhite"
                 android:textSize="26sp"
                 android:textStyle="bold" />
@@ -37,7 +37,7 @@
                 android:minWidth="0dp"
                 android:paddingStart="18dp"
                 android:paddingEnd="18dp"
-                android:text="رجوع"
+                android:text="@string/pl_back"
                 android:textSize="14sp" />
         </LinearLayout>
 
@@ -45,7 +45,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="الخطط بتتحدد من حسابك. مفيش أسعار متخترعة هنا."
+            android:text="@string/pl_source_note"
             android:textColor="@color/mf_grey_light"
             android:textSize="14sp" />
 
@@ -71,7 +71,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="مفيش خطط متاحة دلوقتي"
+                android:text="@string/pl_no_plans"
                 android:textColor="@color/mf_offwhite"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -80,7 +80,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="التطبيق شغال كله من غير اشتراك. أول ما تبقى فيه خطط حقيقية، هتظهر هنا بأسمائها وأسعارها."
+                android:text="@string/pl_empty_body"
                 android:textColor="@color/mf_grey_light"
                 android:textSize="14sp" />
         </LinearLayout>
@@ -90,7 +90,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:gravity="center"
-            android:text="شروط الاستخدام • الخصوصية • المشتريات"
+            android:text="@string/pl_terms"
             android:textColor="@color/mf_grey_mid"
             android:textSize="12sp" />
     </LinearLayout>

@@ -202,18 +202,18 @@ class SettingsActivity : AppCompatActivity() {
     private fun updateSensitivityLabel() {
         val v = seekSensitivity.progress
         val hint = when {
-            v < 35 -> "حساسية قليلة (بتسمع أقل، إنذارات كاذبة أقل)"
-            v > 70 -> "حساسية عالية (بتسمع أكتر، ممكن تنبه بالغلط)"
-            else -> "حساسية متوسطة"
+            v < 35 -> getString(R.string.stg_sens_low)
+            v > 70 -> getString(R.string.stg_sens_high)
+            else -> getString(R.string.stg_sens_mid)
         }
-        tvSensitivity.text = "حساسية اسم كينو: $v% — $hint"
+        tvSensitivity.text = getString(R.string.stg_sensitivity, v, hint)
     }
 
     private fun startWake() {
         if (!WakeService.start(this)) {
             settings.wakeEnabled = false
             swWake.isChecked = false
-            tvWakeEngineInfo.text = "النظام مش راضي يشغل السماع في الخلفية على الجهاز ده."
+            tvWakeEngineInfo.text = getString(R.string.stg_service_refused)
         } else {
             refreshWakeInfo()
         }
@@ -229,7 +229,7 @@ class SettingsActivity : AppCompatActivity() {
             } else {
                 settings.wakeEnabled = false
                 swWake.isChecked = false
-                tvWakeEngineInfo.text = "مفيش إذن المايك، فكينو مش هيسمع الاسم."
+                tvWakeEngineInfo.text = getString(R.string.stg_no_mic_permission)
             }
         }
     }
@@ -243,11 +243,11 @@ class SettingsActivity : AppCompatActivity() {
             append(WakeChoice.describe(pick, settings.wakeEngine))
             append("\n")
             append("Porcupine: ")
-            append(if (porcOk) "مفتاح موجود" else "مفيش مفتاح")
+            append(if (porcOk) getString(R.string.stg_key_present) else getString(R.string.stg_no_key))
             append(" • Vosk: ")
-            append(if (voskOk) "الموديل متحمّل" else "الموديل مش متحمّل")
-            append(" • محرك التليفون: ")
-            append(if (deviceOk) "متاح" else "مش متاح")
+            append(if (voskOk) getString(R.string.stg_model_loaded) else getString(R.string.stg_model_missing))
+            append(getString(R.string.stg_engine_device_suffix))
+            append(if (deviceOk) getString(R.string.stg_available) else getString(R.string.stg_unavailable))
         }
     }
 
@@ -255,9 +255,9 @@ class SettingsActivity : AppCompatActivity() {
         val dir = VoskEngine.modelDir(this)
         val ready = File(dir, "am").isDirectory
         tvModelState.text = if (ready) {
-            "موديل Vosk متحمّل في ${dir.absolutePath}"
+            getString(R.string.stg_model_path, dir.absolutePath)
         } else {
-            "موديل Vosk مش متحمّل. الحجم حوالي ٤٠ ميجا، والتحميل مرة واحدة."
+            getString(R.string.stg_model_missing_note)
         }
     }
 
@@ -267,7 +267,7 @@ class SettingsActivity : AppCompatActivity() {
         settings.model = edModel.text.toString()
         settings.speechLang = edLang.text.toString().ifBlank { "ar-EG" }
         settings.porcupineKey = edPorcupineKey.text.toString()
-        settings.wakeWords = edWakeWords.text.toString().ifBlank { "كينو, kino" }
+        settings.wakeWords = edWakeWords.text.toString().ifBlank { getString(R.string.stg_wake_words_default) }
         settings.batteryFloor = edBatteryFloor.text.toString().toIntOrNull() ?: 15
         settings.offlineMode = if (swLocalOnly.isChecked) "local_only" else "local_first"
         settings.replyMode = if (swVoice.isChecked) "both" else "text"
@@ -305,7 +305,7 @@ class SettingsActivity : AppCompatActivity() {
             val empty = TextView(this)
             empty.setTextAppearance(R.style.Text_Kino_Caption)
             empty.setTextColor(getColor(R.color.text_secondary))
-            empty.text = "مفيش قواعد لسه."
+            empty.text = getString(R.string.stg_no_rules)
             rulesList.addView(empty)
             return
         }
@@ -326,7 +326,7 @@ class SettingsActivity : AppCompatActivity() {
             row.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
             val del = MaterialButton(this)
-            del.text = "حذف"
+            del.text = getString(R.string.stg_delete)
             del.textSize = 13f
             del.setTextColor(getColor(R.color.text_secondary))
             del.backgroundTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.surface_raised))
@@ -343,54 +343,54 @@ class SettingsActivity : AppCompatActivity() {
         return try {
             val json = Backup.export(this)
             contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
-                ?: return "مش قادر أكتب الملف"
-            "اتحفظت النسخة: ${json.length / 1024} كيلو بايت"
+                ?: return getString(R.string.stg_cant_write_file)
+            getString(R.string.stg_backup_saved, json.length / 1024)
         } catch (t: Throwable) {
-            "فشل التصدير: ${t.message}"
+            getString(R.string.stg_export_failed, t.message.toString())
         }
     }
 
     private fun readBackup(uri: Uri): String {
         return try {
             val text = contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
-                ?: return "مش قادر أقرا الملف"
+                ?: return getString(R.string.stg_cant_read_file)
             val report = Backup.import(this, text)
             report.message
         } catch (t: Throwable) {
-            "فشل الاستيراد: ${t.message}"
+            getString(R.string.stg_import_failed, t.message.toString())
         }
     }
 
     private fun testConnection() {
         save()
-        tvTestResult.text = "بجرب…"
+        tvTestResult.text = getString(R.string.stg_testing)
         tvTestResult.setTextColor(getColor(R.color.text_secondary))
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 try {
                     val client = ChatClient(settings.baseUrl, settings.apiKey, settings.model)
                     val reply = client.ping()
-                    "تم الاتصال. رد الموديل: ${reply.take(120)}"
+                    getString(R.string.stg_connected, reply.take(120))
                 } catch (e: Exception) {
-                    "فشل: ${e.message}"
+                    getString(R.string.stg_failed, e.message.toString())
                 }
             }
             tvTestResult.text = result
             tvTestResult.setTextColor(
-                getColor(if (result.startsWith("تم")) R.color.success else R.color.danger)
+                getColor(if (result.startsWith(getString(R.string.stg_ok_prefix))) R.color.success else R.color.danger)
             )
         }
     }
 
     private fun downloadModel() {
-        tvModelState.text = "بنزّل… 0%"
+        tvModelState.text = getString(R.string.stg_downloading)
         lifecycleScope.launch {
             val error = withContext(Dispatchers.IO) { downloadAndUnzip() }
             if (error == null) {
                 refreshModelState()
                 refreshWakeInfo()
             } else {
-                tvModelState.text = "فشل التحميل: $error"
+                tvModelState.text = getString(R.string.stg_download_failed, error)
             }
         }
     }
@@ -419,7 +419,7 @@ class SettingsActivity : AppCompatActivity() {
                             val pct = (done * 100 / total).toInt()
                             if (pct != lastPct && pct % 5 == 0) {
                                 lastPct = pct
-                                runOnUiThread { tvModelState.text = "بنزّل… $pct%" }
+                                runOnUiThread { tvModelState.text = getString(R.string.stg_downloading_pct, pct) }
                             }
                         }
                     }
@@ -455,9 +455,9 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
             zip.delete()
-            if (File(target, "am").isDirectory) null else "الملف نزل بس مفيش مجلد am"
+            if (File(target, "am").isDirectory) null else getString(R.string.stg_model_no_am)
         } catch (e: Exception) {
-            "خطأ: ${e.message}"
+            getString(R.string.stg_error_prefix, e.message.toString())
         }
     }
 }

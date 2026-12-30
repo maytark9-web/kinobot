@@ -21,21 +21,21 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="وكيل" />
+            android:text="@string/ag_title" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnAgentClose"
             style="@style/KinoButton.Text"
             android:layout_width="wrap_content"
             android:layout_height="40dp"
-            android:text="اقفل" />
+            android:text="@string/ag_close" />
     </LinearLayout>
 
     <TextView
         style="@style/Text.Kino.Caption"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="بيشوف الشاشة وينفذ الهدف خطوة خطوة. أي حاجة فيها دفع أو مسح أو إرسال بتسألك الأول، وتقدر توقفه في أي لحظة." />
+        android:text="@string/ag_body" />
 
     <EditText
         android:id="@+id/edAgentGoal"
@@ -43,7 +43,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:hint="اكتب الهدف، مثال: افتح واتساب وابعت لأحمد إنى جاي"
+        android:hint="@string/ag_goal_hint"
         android:importantForAutofill="no"
         android:inputType="textMultiLine"
         android:maxLines="3"
@@ -61,7 +61,7 @@
             android:layout_width="0dp"
             android:layout_height="52dp"
             android:layout_weight="1"
-            android:text="ابدأ" />
+            android:text="@string/ag_start" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnAgentStop"
@@ -71,7 +71,7 @@
             android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:enabled="false"
-            android:text="وقّف" />
+            android:text="@string/ag_stop" />
     </LinearLayout>
 
     <TextView
@@ -80,7 +80,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="جاهز" />
+        android:text="@string/ag_ready" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -95,6 +95,6 @@
             style="@style/Text.Kino.Body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="لسه مفيش خطوات." />
+            android:text="@string/ag_no_steps" />
     </ScrollView>
 </LinearLayout>
