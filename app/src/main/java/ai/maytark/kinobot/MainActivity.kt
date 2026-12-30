@@ -503,6 +503,8 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             setInCallHelper(checked, swInCall, view.findViewById(R.id.tvInCallState))
         }
 
+        view.findViewById<TextView>(R.id.tvControlLine).text = "تحكم كامل: " + ControlStatus.summary(this)
+
         view.findViewById<TextView>(R.id.tvToolCount).text =
             "الأدوات: ${ToolRegistry.count()} • ${ToolRegistry.gated().size} منها بتسألك قبل ما تنفذ"
 

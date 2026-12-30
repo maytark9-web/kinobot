@@ -129,12 +129,23 @@ class ControlActivity : AppCompatActivity() {
                 }
             )
         )
-        if (ControlStatus.serviceEnabled(this)) {
-            tvServiceNote.text = if (store.masterEnabled) {
-                "الخدمة شغالة والتحكم مفعّل. الحاجات اللي قفلتها مستثناة."
-            } else {
-                "الخدمة شغالة بس التحكم مش مفعّل."
-            }
+        val serviceOn = ControlStatus.serviceEnabled(this)
+        if (!serviceOn && store.masterEnabled) {
+            // The system switched the service off (or he did). Do not keep claiming control.
+            store.masterEnabled = false
+            swMaster.isChecked = false
+        }
+        tvServiceNote.text = when {
+            !serviceOn ->
+                "الخدمة مقفولة في إعدادات أندرويد، فكينو مش قادر يتحكم في أي تطبيق دلوقتي. " +
+                    "افتحها من الزرار اللي تحت، وبعدها شغل المفتاح."
+            store.killed ->
+                "التحكم متوقف بالزرار الأحمر. مفيش أي ضغطة هتتنفذ لحد ما تشغله تاني."
+            !store.masterEnabled ->
+                "الخدمة شغالة بس التحكم مش مفعّل، فمفيش أي ضغطة أو كتابة."
+            else ->
+                "التحكم شغال دلوقتي: كينو يقدر يقرا الشاشة، يدوس، ويكتب — " +
+                    "والحاجات اللي قفلتها تحت مستثناة."
         }
         renderLists()
     }
