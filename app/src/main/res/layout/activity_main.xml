@@ -13,6 +13,7 @@
 
         <!-- 1. Blue gradient header -->
         <LinearLayout
+            android:id="@+id/headerBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_header_gradient"
@@ -24,11 +25,33 @@
             android:paddingEnd="14dp"
             android:paddingBottom="16dp">
 
-            <ImageView
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:contentDescription="@string/app_name"
-                android:src="@drawable/ic_bot_blob" />
+            <!-- Avatar pinned to the physical left in both locales. -->
+            <FrameLayout
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:layoutDirection="ltr">
+
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/avatarImage"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="start|top"
+                    android:background="@drawable/bg_avatar_ring"
+                    android:contentDescription="@string/account_menu"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/ic_bot_blob"
+                    app:shapeAppearanceOverlay="@style/KinoAvatarCircle" />
+
+                <ImageButton
+                    android:id="@+id/btnAvatarPencil"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_gravity="end|bottom"
+                    android:background="@drawable/bg_pencil_badge"
+                    android:contentDescription="@string/avatar_change_photo"
+                    android:padding="3dp"
+                    android:src="@drawable/ic_pencil" />
+            </FrameLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -42,7 +65,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/cairo"
-                    android:text="Kino Bot"
+                    android:text="@string/home_title"
                     android:textColor="@color/white"
                     android:textFontWeight="800"
                     android:textSize="20sp" />
@@ -65,7 +88,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:fontFamily="@font/cairo"
-                        android:text="جاهز"
+                        android:text="@string/status_ready"
                         android:textColor="@color/kb_white_70"
                         android:textFontWeight="600"
                         android:textSize="12sp" />
@@ -176,7 +199,7 @@
                             android:layout_marginStart="12dp"
                             android:layout_weight="1"
                             android:fontFamily="@font/cairo"
-                            android:text="أهلاً! أنا Kino Bot"
+                            android:text="@string/home_welcome_title"
                             android:textColor="@color/kb_blue_deep"
                             android:textFontWeight="800"
                             android:textSize="17sp" />
@@ -188,7 +211,7 @@
                         android:layout_marginTop="10dp"
                         android:fontFamily="@font/cairo"
                         android:lineSpacingExtra="3dp"
-                        android:text="بسمعك، بفهم أمرك، وبنفذه على تليفونك. قول «كينو» أو دوس على المايك."
+                        android:text="@string/home_welcome_body"
                         android:textColor="@color/kb_blue_900"
                         android:textFontWeight="400"
                         android:textSize="13sp" />
@@ -198,7 +221,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
                         android:fontFamily="@font/cairo"
-                        android:text="اختصارات سريعة:"
+                        android:text="@string/home_shortcuts"
                         android:textColor="@color/kb_blue_deep"
                         android:textFontWeight="700"
                         android:textSize="12sp" />
@@ -208,7 +231,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:fontFamily="@font/cairo"
-                        android:text="محتاجة نت ومفتاح الموديل"
+                        android:text="@string/home_shortcuts_note"
                         android:textColor="@color/kb_note"
                         android:textFontWeight="600"
                         android:textSize="10sp" />
@@ -225,7 +248,7 @@
                             android:layout_width="0dp"
                             android:layout_height="46dp"
                             android:layout_weight="1"
-                            android:text="🤖 مساعد البرمجة" />
+                            android:text="@string/chip_code" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/chipData"
@@ -234,7 +257,7 @@
                             android:layout_height="46dp"
                             android:layout_marginStart="8dp"
                             android:layout_weight="1"
-                            android:text="📊 تحليل البيانات" />
+                            android:text="@string/chip_data" />
                     </LinearLayout>
 
                     <LinearLayout
@@ -249,7 +272,7 @@
                             android:layout_width="0dp"
                             android:layout_height="46dp"
                             android:layout_weight="1"
-                            android:text="🌐 بحث مباشر" />
+                            android:text="@string/chip_search" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/chipThink"
@@ -258,7 +281,7 @@
                             android:layout_height="46dp"
                             android:layout_marginStart="8dp"
                             android:layout_weight="1"
-                            android:text="🧠 وضع التفكير" />
+                            android:text="@string/chip_think" />
                     </LinearLayout>
 
                     <TextView
@@ -266,7 +289,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
                         android:fontFamily="@font/cairo"
-                        android:text="أدوات على تليفونك — بتشتغل أوفلاين"
+                        android:text="@string/home_tools_offline"
                         android:textColor="@color/kb_blue_deep"
                         android:textFontWeight="700"
                         android:textSize="12sp" />
@@ -283,7 +306,7 @@
                             android:layout_width="0dp"
                             android:layout_height="46dp"
                             android:layout_weight="1"
-                            android:text="⏰ منبه" />
+                            android:text="@string/chip_alarm" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/chipCall"
@@ -292,7 +315,7 @@
                             android:layout_height="46dp"
                             android:layout_marginStart="8dp"
                             android:layout_weight="1"
-                            android:text="📞 اتصال" />
+                            android:text="@string/chip_call" />
                     </LinearLayout>
 
                     <LinearLayout
@@ -307,7 +330,7 @@
                             android:layout_width="0dp"
                             android:layout_height="46dp"
                             android:layout_weight="1"
-                            android:text="📱 افتح تطبيق" />
+                            android:text="@string/chip_app" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/chipScreen"
@@ -316,7 +339,7 @@
                             android:layout_height="46dp"
                             android:layout_marginStart="8dp"
                             android:layout_weight="1"
-                            android:text="👁 اقرأ الشاشة" />
+                            android:text="@string/chip_screen" />
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
@@ -325,7 +348,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="46dp"
                         android:layout_marginTop="8dp"
-                        android:text="✨ وكيل — ينفذ خطوات لوحده (محتاج نت)" />
+                        android:text="@string/chip_agent" />
                 </LinearLayout>
 
                 <TextView
@@ -335,7 +358,7 @@
                     android:layout_gravity="center_horizontal"
                     android:layout_marginTop="10dp"
                     android:fontFamily="@font/cairo"
-                    android:text="محلي الأول • متصل"
+                    android:text="@string/badge_placeholder"
                     android:textColor="@color/kb_note"
                     android:textFontWeight="600"
                     android:textSize="11sp" />
@@ -410,7 +433,7 @@
                 android:layout_weight="1"
                 android:background="@null"
                 android:fontFamily="@font/cairo"
-                android:hint="اكتب الأمر هنا…"
+                android:hint="@string/home_input_hint"
                 android:importantForAutofill="no"
                 android:inputType="text"
                 android:maxLines="1"

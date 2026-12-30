@@ -94,6 +94,11 @@
             android:label="الخطة" />
 
         <activity
+            android:name=".HelpActivity"
+            android:exported="false"
+            android:label="@string/help_title" />
+
+        <activity
             android:name=".VoiceActivity"
             android:exported="false"
             android:label="@string/voice_title" />

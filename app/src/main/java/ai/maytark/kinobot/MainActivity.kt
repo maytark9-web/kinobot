@@ -40,6 +40,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
     private lateinit var loop: AgentLoop
     private lateinit var runner: ToolRunner
 
+    private lateinit var avatarImage: com.google.android.material.imageview.ShapeableImageView
     private lateinit var btnTalk: MicButton
     private lateinit var btnSend: MaterialButton
     private lateinit var btnPending: MaterialButton
@@ -84,12 +85,12 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         lifecycleScope.launch {
             val read = withContext(Dispatchers.IO) { readForAnalysis(uri) }
             if (read == null) {
-                append("كينو: مش قادر أقرا الملف ده. جرب ملف نص أو CSV.")
-                say("مش قادر أقرا الملف ده.")
+                append(getString(R.string.speaker_prefix) + getString(R.string.file_unreadable))
+                say(getString(R.string.file_unreadable))
                 return@launch
             }
             chipMode = ChipMode.DATA
-            val head = if (question.isBlank()) "حلل البيانات دي" else "حلل البيانات دي: $question"
+            val head = if (question.isBlank()) getString(R.string.data_prompt, "") else getString(R.string.data_prompt, question)
             handleUtterance("$head\n\n$read")
         }
     }
@@ -167,6 +168,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         runner = ToolRunner(this, this)
         loop = AgentLoop(Brains.create(settings), runner)
 
+        avatarImage = findViewById(R.id.avatarImage)
         btnTalk = findViewById(R.id.btnTalk)
         btnSend = findViewById(R.id.btnSend)
         btnPending = findViewById(R.id.btnPending)
@@ -233,6 +235,9 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             } else false
         }
 
+        refreshAvatar()
+        avatarImage.setOnClickListener { showAccountMenu() }
+        findViewById<android.view.View>(R.id.btnAvatarPencil).setOnClickListener { pickPhoto.launch("image/*") }
         btnSettings.setOnClickListener { showSettingsSheet() }
         btnHistory.setOnClickListener {
             startActivity(Intent(this, HistoryActivity::class.java))
@@ -327,16 +332,16 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             PackageManager.PERMISSION_GRANTED
         ) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_PERM)
-            append("كينو: محتاج إذن المايك للوضع المتصل.")
+            append(getString(R.string.speaker_prefix) + getString(R.string.continuous_need_mic))
             return
         }
         if (!WakeService.startContinuous(this)) {
-            append("كينو: النظام مش راضي يشغل السماع في الخلفية على الجهاز ده.")
-            say("النظام مش راضي يشغل السماع في الخلفية.")
+            append(getString(R.string.speaker_prefix) + getString(R.string.service_refused))
+            say(getString(R.string.service_refused))
             return
         }
-        setStatus("وضع المحادثة المتصلة")
-        append("كينو: الوضع المتصل شغال — اتكلم عادي وأنا برد، ولو سكت ٣ دقايق هرجع أستنى اسم كينو بس.")
+        setStatus(getString(R.string.continuous_status))
+        append(getString(R.string.speaker_prefix) + getString(R.string.continuous_started))
     }
 
     // ------------------------------------------------------------ offline call flow
@@ -353,7 +358,7 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            val line = "محتاج إذن جهات الاتصال عشان أدور بالاسم."
+            val line = getString(R.string.contacts_need_permission)
             append("كينو: $line")
             say(line)
             return
@@ -650,13 +655,13 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
     /** Model chips need the key and the network; say so in one sentence instead of doing nothing. */
     private fun modelReady(): Boolean {
         if (!Device.isOnline(this)) {
-            append("كينو: الحاجة دي محتاجة نت، ومفيش نت دلوقتي.")
-            say("محتاج نت للحاجة دي.")
+            append(getString(R.string.speaker_prefix) + getString(R.string.need_net))
+            say(getString(R.string.need_net_short))
             return false
         }
         if (!settings.hasKey) {
-            append("كينو: الحاجة دي محتاجة مفتاح الموديل. ضيفه من الإعدادات.")
-            say("محتاج مفتاح الموديل، ضيفه من الإعدادات.")
+            append(getString(R.string.speaker_prefix) + getString(R.string.need_key))
+            say(getString(R.string.need_key_short))
             return false
         }
         return true
@@ -666,12 +671,12 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         findViewById<MaterialButton>(R.id.chipCode).setOnClickListener {
             if (!modelReady()) return@setOnClickListener
             chipMode = ChipMode.CODE
-            askThen("إيه المسألة البرمجية؟", "اكتب الكود أو السؤال") { "ساعدني في البرمجة: $it" }
+            askThen(getString(R.string.code_title), getString(R.string.code_hint)) { getString(R.string.code_prompt, it) }
         }
         findViewById<MaterialButton>(R.id.chipData).setOnClickListener {
             if (!modelReady()) return@setOnClickListener
             chipMode = ChipMode.DATA
-            askThen("إيه اللي تحلله؟", "مثال: حلل أرقام المبيعات دي") { q ->
+            askThen(getString(R.string.data_title), getString(R.string.data_hint)) { q ->
                 pendingDataQuestion = q
                 attachForAnalysis.launch(arrayOf("text/*", "application/json", "text/comma-separated-values", "image/*"))
                 ""
@@ -680,15 +685,15 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         findViewById<MaterialButton>(R.id.chipThink).setOnClickListener {
             if (!modelReady()) return@setOnClickListener
             chipMode = ChipMode.THINK
-            askThen("تفكر في إيه؟", "اكتب السؤال") { "فكر خطوة خطوة: $it" }
+            askThen(getString(R.string.think_title), getString(R.string.think_hint)) { getString(R.string.think_prompt, it) }
         }
         findViewById<MaterialButton>(R.id.chipSearch).setOnClickListener {
             if (!Device.isOnline(this)) {
-                append("كينو: البحث المباشر محتاج نت، ومفيش نت دلوقتي.")
-                say("البحث المباشر محتاج نت.")
+                append(getString(R.string.speaker_prefix) + getString(R.string.search_need_net))
+                say(getString(R.string.search_need_net_short))
                 return@setOnClickListener
             }
-            askThen("أدور على إيه؟", "كلمة البحث") { q ->
+            askThen(getString(R.string.search_title), getString(R.string.search_hint)) { q ->
                 lifecycleScope.launch {
                     val result = withContext(Dispatchers.IO) {
                         runner.execute("web_search", org.json.JSONObject().put("query", q))
@@ -730,6 +735,86 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
             }
             .setNegativeButton("إلغاء", null)
             .show()
+    }
+
+    // ------------------------------------------------------------ avatar + account menu
+
+    private val pickPhoto = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult   // cancelled: nothing changes, nothing said
+        val saved = try {
+            val target = java.io.File(filesDir, "avatar.jpg")
+            contentResolver.openInputStream(uri)?.use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+            }
+            target.absolutePath
+        } catch (t: Throwable) {
+            ""
+        }
+        if (saved.isBlank()) {
+            append("كينو: مش قادر أحفظ الصورة.")
+            return@registerForActivityResult
+        }
+        settings.avatarPath = saved
+        refreshAvatar()
+        append("كينو: " + getString(R.string.avatar_saved))
+    }
+
+    /** The blob when he has no photo, his photo once he picks one. */
+    private fun refreshAvatar() {
+        if (!this::avatarImage.isInitialized) return
+        val path = settings.avatarPath
+        val bitmap = if (path.isNotBlank()) android.graphics.BitmapFactory.decodeFile(path) else null
+        if (bitmap != null) {
+            avatarImage.setImageBitmap(bitmap)
+        } else {
+            avatarImage.setImageResource(R.drawable.ic_bot_blob)
+        }
+    }
+
+    private fun showAccountMenu() {
+        val view = layoutInflater.inflate(R.layout.menu_account, null)
+        val popup = android.widget.PopupWindow(
+            view,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        )
+        popup.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        popup.elevation = 16f
+        if (settings.avatarPath.isNotBlank()) {
+            view.findViewById<android.view.View>(R.id.menuResetAvatar).visibility = android.view.View.VISIBLE
+        }
+        view.findViewById<android.view.View>(R.id.menuProfile).setOnClickListener {
+            popup.dismiss()
+            startActivity(Intent(this, ProfileActivity::class.java))
+        }
+        view.findViewById<android.view.View>(R.id.menuPlans).setOnClickListener {
+            popup.dismiss()
+            startActivity(Intent(this, PlansActivity::class.java))
+        }
+        view.findViewById<android.view.View>(R.id.menuSettings).setOnClickListener {
+            popup.dismiss()
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
+        view.findViewById<android.view.View>(R.id.menuHelp).setOnClickListener {
+            popup.dismiss()
+            startActivity(Intent(this, HelpActivity::class.java))
+        }
+        view.findViewById<android.view.View>(R.id.menuResetAvatar).setOnClickListener {
+            popup.dismiss()
+            settings.avatarPath = ""
+            try {
+                java.io.File(filesDir, "avatar.jpg").delete()
+            } catch (_: Throwable) {
+            }
+            refreshAvatar()
+            append("كينو: " + getString(R.string.avatar_reset_done))
+        }
+        // Below the whole header, so the status line is never left half-covered.
+        val anchor = findViewById<android.view.View>(R.id.headerBar)
+        popup.showAsDropDown(anchor, dp(8), dp(2))
     }
 
     private fun showSettingsSheet() {
@@ -886,7 +971,14 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
     }
 
     private fun setStatus(text: String) {
-        status.text = text
+        val shown = when {
+            text.startsWith("جاهز") -> getString(R.string.status_ready)
+            text.startsWith("بتسمع") -> getString(R.string.status_listening)
+            text.startsWith("بفكر") -> getString(R.string.status_thinking)
+            text.startsWith("بتكلم") -> getString(R.string.status_speaking)
+            else -> text
+        }
+        status.text = shown
         val mic = when {
             text.startsWith("بتسمع") -> MicButton.State.LISTENING
             text.startsWith("بتكلم") -> MicButton.State.SPEAKING
@@ -907,15 +999,24 @@ class MainActivity : AppCompatActivity(), ToolRunner.Host {
         )
     }
 
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
     private fun refreshBadge() {
-        val mode = if (settings.offlineMode == "local_only") "محلي بس" else "محلي الأول"
-        val net = if (Device.isOnline(this)) "متصل" else "من غير نت"
-        val engine = when {
-            settings.engine == "on_device" -> "موديل الجهاز"
-            settings.hasKey -> "سحابة"
-            else -> "مفيش API key"
-        }
-        badge.text = "$mode • $net • $engine"
+        val mode = getString(
+            if (settings.offlineMode == "local_only") R.string.badge_mode_offline
+            else R.string.badge_mode_first
+        )
+        val net = getString(
+            if (Device.isOnline(this)) R.string.badge_net_online else R.string.badge_net_offline
+        )
+        val engine = getString(
+            when {
+                settings.engine == "on_device" -> R.string.badge_engine_device
+                settings.hasKey -> R.string.badge_engine_cloud
+                else -> R.string.badge_engine_nokey
+            }
+        )
+        badge.text = getString(R.string.badge_line, mode, net, engine)
     }
 
     private fun refreshPending() {

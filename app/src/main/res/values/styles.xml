@@ -86,6 +86,24 @@
         <item name="android:letterSpacing">0</item>
     </style>
 
+    <style name="KinoMenuItem">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">46dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:fontFamily">@font/cairo</item>
+        <item name="android:textFontWeight">600</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/kb_blue_900</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+    </style>
+
+    <style name="KinoAvatarCircle" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
     <style name="KinoButton.Chip" parent="Widget.Material3.Button">
         <item name="android:background">@drawable/bg_chip</item>
         <item name="backgroundTint">@null</item>

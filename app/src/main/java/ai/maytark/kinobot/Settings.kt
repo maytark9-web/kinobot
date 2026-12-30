@@ -102,6 +102,13 @@ class Settings private constructor(context: Context) {
             prefs.edit().putBoolean(K_PAUSE_SCREEN, value).apply()
         }
 
+    /** Local file path of his own profile photo, empty when he uses the default picture. */
+    var avatarPath: String
+        get() = prefs.getString(K_AVATAR, "").orEmpty()
+        set(value) {
+            prefs.edit().putString(K_AVATAR, value).apply()
+        }
+
     /** A short tone when the name is heard, so he knows the mic opened. */
     var wakeChime: Boolean
         get() = prefs.getBoolean(K_WAKE_CHIME, true)
@@ -229,6 +236,7 @@ class Settings private constructor(context: Context) {
         private const val K_ALWAYS_AR = "always_ar"
         private const val K_BATT_FLOOR = "batt_floor"
         private const val K_WAKE_CHIME = "wake_chime"
+        private const val K_AVATAR = "avatar_path"
         private const val K_LIGHT = "light_theme"
         private const val K_MIC_COOLDOWN = "mic_cooldown"
         private const val K_OCR_LIVE = "ocr_live"
